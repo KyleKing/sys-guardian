@@ -21,7 +21,7 @@ jobs:
       # mise owns the Go toolchain in this job. actions/setup-go alongside it puts
       # a second GOROOT on PATH, and `go` then loads a `compile` from the other
       # tree: "version go1.X does not match go tool version go1.Y".
-      - uses: jdx/mise-action@236a21c3b91f5db6d4e174b348674a0f0caac06d # v5.2.9
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
 
       - run: mise run ci
 
@@ -38,7 +38,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: jdx/mise-action@236a21c3b91f5db6d4e174b348674a0f0caac06d # v5.2.9
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
 
       # The same steps the pre-commit hook runs, so a `--no-verify` commit or a
       # checkout that never ran `hk install --mise` cannot bypass them.
@@ -58,7 +58,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: jdx/mise-action@236a21c3b91f5db6d4e174b348674a0f0caac06d # v5.2.9
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
 
       - run: actionlint
 
@@ -74,7 +74,7 @@ jobs:
 
       - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
-          version: v2.13.2
+          version: v2.15.0
 
   project:
     runs-on: ubuntu-latest
@@ -86,7 +86,7 @@ jobs:
         with:
           go-version-file: 'go.mod'
 
-      - uses: jdx/mise-action@236a21c3b91f5db6d4e174b348674a0f0caac06d # v5.2.9
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
 
       # A project defines ci:project in its own .config/mise/conf.d file, so a
       # gate that only it needs runs in CI without editing this workflow, which
