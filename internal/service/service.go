@@ -49,14 +49,12 @@ func PlistPath() (string, error) {
 	return filepath.Join(home, "Library", "LaunchAgents", Label+".plist"), nil
 }
 
-// Install writes the plist for the current executable and bootstraps it.
+// Install writes the plist for the current executable and bootstraps it. A
+// symlinked executable is recorded as the link, which survives upgrades.
 func Install(ctx context.Context, logDir string) (string, error) {
 	exe, err := os.Executable()
 	if err != nil {
 		return "", fmt.Errorf("resolving executable: %w", err)
-	}
-	if resolved, rerr := filepath.EvalSymlinks(exe); rerr == nil {
-		exe = resolved
 	}
 	if err := os.MkdirAll(logDir, dirPerm); err != nil {
 		return "", fmt.Errorf("creating log dir: %w", err)
