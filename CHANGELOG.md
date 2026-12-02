@@ -1,3 +1,12 @@
+## v1.5.3 (2026-12-02)
+
+### Fix
+
+- **service**: keep the executable symlink in the plist so upgrades do not orphan the agent
+- **guard**: continue a stopped tree after SIGTERM so it can shut down gracefully
+- **guard**: apply the memory floor to process trees so small worker pools are eligible
+- **proc**: measure processes by physical footprint so compressed memory still counts
+
 ## v1.5.2 (2026-12-02)
 
 ### Fix
