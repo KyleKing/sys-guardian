@@ -17,11 +17,11 @@ Project-specific tasks go in additional `.config/mise/conf.d/*.toml` files.
 
 mise loads `conf.d/*.toml` files in alphabetical order, and a task defined in more
 than one file resolves to whichever file loaded last. Name your project file so it
-sorts after `template.toml` (`user.toml` works; `project.toml` does not, since
+sorts after `template.toml` (`user.toml` works; `project.toml` does not, since <!-- slop-strata:ignore x/stale-prose the template names its own example files and platforms -->
 `p` < `t`) or a same-named task override will silently do nothing.
 
 mise runs an inline `run` script with `sh -o errexit -c`. `sh` is bash in POSIX mode on
-macOS and dash on Ubuntu, so `set -o pipefail`, `(( ))`, and `[[ ]]` pass on a Mac and
+macOS and dash on Ubuntu, so `set -o pipefail`, `(( ))`, and `[[ ]]` pass on a Mac and <!-- slop-strata:ignore x/stale-prose the template names its own example files and platforms -->
 fail in CI with "Illegal option -o pipefail". A task that uses them sets
 `shell = "bash -c"`.
 
@@ -92,7 +92,7 @@ The Bump Version workflow releases automatically.
    - Wait for the CI workflow to pass on the pushed commit. A failed or cancelled run stops the release before any tag is cut, and goreleaser runs no tests of its own
    - Bump the version, update CHANGELOG.md, and push a `bump:` commit
    - Tag the new version
-   - Run goreleaser to build binaries for Linux, macOS, Windows, and FreeBSD (amd64/arm64) and publish the release
+   - Run goreleaser to build every target `.goreleaser.yml` lists and publish the release
 
    goreleaser runs inside that same workflow because a tag pushed with `GITHUB_TOKEN` does not trigger any other workflow.
    CI compiles for its own runner's OS alone, so `cmd/sys-guardian/crossbuild_test.go` builds every target `.goreleaser.yml` lists during `go test` (skipped under `-short`, and for a `CGO_ENABLED=1` build) to catch a platform-specific call before the tag is cut.
@@ -109,7 +109,7 @@ The Bump Version workflow releases automatically.
 
 goreleaser pushes the cask to `https://github.com/kyleking/homebrew-tap` as part of the release, with the SHA256 values taken from the artifacts it just built. Install steps are in the [README](README.md#homebrew).
 
-The push needs a `TAP_DEPLOY_KEY` secret scoped to the tap repo; run `scripts/provision-tap-deploy-key.sh` to create it. Without the secret the release still publishes every binary and skips the cask with a warning.
+The push needs a `TAP_DEPLOY_KEY` secret in the `release` environment, which only `main` can read; run `scripts/provision-tap-deploy-key.sh` to create both. Without the secret the release still publishes every binary and skips the cask with a warning.
 
 
 ## Troubleshooting

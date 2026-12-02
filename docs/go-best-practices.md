@@ -16,7 +16,7 @@ Worked examples for the conventions [AGENTS.md](../AGENTS.md) states as rules.
 ### File Organization
 
 - Group related types, functions, and methods in the same file
-- Name files after the primary type they contain (`user.go`, `user_test.go`)
+- Name files after the primary type they contain (`user.go`, `user_test.go`) <!-- slop-strata:ignore x/stale-prose the template names its own example identifiers -->
 - Keep `main.go` minimal and delegate to internal packages
 
 ## DRY Code
@@ -290,7 +290,7 @@ func TestUser(t *testing.T) {
 ```
 
 Use `require` for error assertions so the test stops on failure, and `assert` for
-value comparisons. `testifylint` rejects `assert.Error` and `assert.NoError`.
+value comparisons. `testifylint` rejects `assert.Error` and `assert.NoError`. <!-- slop-strata:ignore x/stale-prose the template names its own example identifiers -->
 
 ### Subtests with Parallel Execution
 
