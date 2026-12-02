@@ -77,7 +77,7 @@ mode = "protect"
 # load_for = "90s"       #   sustained this long before pausing the storm's heaviest tree
 # load_resume_per_core = 0.8  # storm clears below this; held processes resume
 # extra_disposable = ["my-tool"]
-# extra_never = ["do-not-touch"]   # extra_* patterns match whole words in name + command line
+# extra_never = ["do-not-touch"]   # built-ins match program names, extra_* the whole command line, both as whole words
 ```
 
 ## Development

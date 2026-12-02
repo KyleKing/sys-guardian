@@ -15,7 +15,10 @@
 - `internal/score` — victim ranking: footprint_GiB × tier × age × growth × cpu, with a
   human-readable reason per factor for the journal. Tiers: `never` >
   `disposable` > `last_resort` > `neutral`, matched as whole words (no adjacent
-  letters) over name + cmdline; Apple platform binaries (argv[0] under `/System`, `/usr/libexec`,
+  letters). Built-in patterns see only program names (process, executable, the
+  script, module, or npm package an interpreter runs), so a path or inline shell
+  command passed as an argument never sets a tier. User `extra_*` patterns see
+  the name and full cmdline; Apple platform binaries (argv[0] under `/System`, `/usr/libexec`,
   `/usr/sbin`, `/sbin`), app-bundle executables (argv containing `.app/` — a
   paused app dies to its parent's watchdog or hangs the GUI), and processes
   older than `stable_age` (established state a respawn can't restore) all land

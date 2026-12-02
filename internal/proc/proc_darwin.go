@@ -128,6 +128,7 @@ func read(k *unix.KinfoProc) (Proc, bool) {
 		PID:       pid,
 		PPID:      k.Eproc.Ppid,
 		Name:      name,
+		Args:      args,
 		Cmdline:   cmdline,
 		Footprint: ru.PhysFootprint,
 		CPUTotal:  float64(ru.UserTime+ru.SystemTime) * timescale,

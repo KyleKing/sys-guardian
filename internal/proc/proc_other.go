@@ -57,10 +57,16 @@ func read(p *process.Process) (Proc, error) {
 		cmdline = name
 	}
 
+	args, err := p.CmdlineSlice()
+	if err != nil {
+		args = []string{name}
+	}
+
 	return Proc{
 		PID:       p.Pid,
 		PPID:      ppid,
 		Name:      name,
+		Args:      args,
 		Cmdline:   cmdline,
 		Footprint: minfo.RSS,
 		CPUTotal:  times.User + times.System,

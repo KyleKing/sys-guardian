@@ -8,6 +8,7 @@ type Proc struct {
 	Created time.Time
 	Name    string
 	Cmdline string
+	Args    []string
 	// Footprint counts compressed and swapped pages on darwin; elsewhere it is RSS.
 	Footprint uint64
 	CPUTotal  float64

@@ -2,6 +2,7 @@
 package score
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -55,8 +56,8 @@ const (
 	mbShift     = 20
 )
 
-// Built-in patterns matched case-insensitively as whole words against name and
-// command line. Disposable processes are safe to stop: they respawn or lose nothing.
+// Built-in patterns matched case-insensitively as whole words against the names
+// a process runs as, never its other arguments. Disposable processes are safe to stop: they respawn or lose nothing.
 var (
 	builtinNever = []string{
 		"sys-guardian", "ram-protector", "launchd", "kernel_task", "windowserver", "loginwindow",
@@ -75,12 +76,13 @@ var (
 		" helper", "--type=renderer", "--type=gpu",
 	}
 	builtinLastResort = []string{
-		"claude", "codex", "devin", "aider", "gemini",
+		"claude", "codex", "devin", "aider", "gemini", "opencode",
 		"wezterm", "iterm", "terminal", "ghostty", "kitty", "alacritty",
 		"tmux", "screen", "code", "cursor", "zed", "sublime", "emacs",
 		"nvim", "vim", "google chrome", "safari", "firefox", "arc",
 		"brave", "edge", "finder", "dock", "systemuiserver", "controlcenter",
 		"slack", "discord", "zoom", "spotify", "signal", "messages", "mail",
+		"dockerd", "gvim", "macvim", "msedge", "vscode", "xcodebuild",
 	}
 )
 
@@ -103,9 +105,9 @@ type sample struct {
 type Scorer struct {
 	cur        map[int32]sample
 	prev       map[int32]sample
-	disposable []string
-	lastResort []string
-	never      []string
+	disposable patterns
+	lastResort patterns
+	never      patterns
 	stableAge  time.Duration
 }
 
@@ -118,21 +120,21 @@ func WithStableAge(d time.Duration) Option {
 	return func(s *Scorer) { s.stableAge = d }
 }
 
-// New merges the built-in tier lists with user extras.
+// Extras are the user's own patterns, so they may match any argument.
+type patterns struct{ builtin, extra []string }
+
+func (l patterns) match(names []string, full string) bool {
+	return matches(l.extra, full) || slices.ContainsFunc(names, func(n string) bool {
+		return matches(l.builtin, n)
+	})
+}
+
+// New pairs the built-in tier lists with user extras.
 func New(extraDisposable, extraLastResort, extraNever []string, opts ...Option) *Scorer {
-	lower := func(in []string) []string {
-		out := make([]string, len(in))
-		for i, s := range in {
-			out[i] = strings.ToLower(s)
-		}
-
-		return out
-	}
-
 	sc := &Scorer{
-		disposable: append(lower(builtinDisposable), lower(extraDisposable)...),
-		lastResort: append(lower(builtinLastResort), lower(extraLastResort)...),
-		never:      append(lower(builtinNever), lower(extraNever)...),
+		disposable: patterns{builtinDisposable, lowerAll(extraDisposable)},
+		lastResort: patterns{builtinLastResort, lowerAll(extraLastResort)},
+		never:      patterns{builtinNever, lowerAll(extraNever)},
 		cur:        make(map[int32]sample),
 		prev:       make(map[int32]sample),
 	}
@@ -146,17 +148,17 @@ func New(extraDisposable, extraLastResort, extraNever []string, opts ...Option) 
 // TierOf classifies a process. Narrower guarantees win: never beats
 // disposable beats last-resort.
 func (s *Scorer) TierOf(p proc.Proc) Tier {
-	text := strings.ToLower(p.Name + " " + p.Cmdline)
-	if matches(s.never, text) {
+	names, full := programNames(p), strings.ToLower(p.Name+" "+p.Cmdline)
+	if s.never.match(names, full) {
 		return TierNever
 	}
 	if isAppBundle(p) || s.isStable(p) {
 		return TierLastResort
 	}
-	if matches(s.disposable, text) {
+	if s.disposable.match(names, full) {
 		return TierDisposable
 	}
-	if matches(s.lastResort, text) || isPlatform(p) {
+	if s.lastResort.match(names, full) || isPlatform(p) {
 		return TierLastResort
 	}
 

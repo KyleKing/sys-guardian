@@ -12,7 +12,9 @@ import (
 const gib = 1 << 30
 
 func mkProc(pid int32, name, cmd string) proc.Proc {
-	return proc.Proc{PID: pid, Name: name, Cmdline: cmd, Footprint: gib, Created: time.Now()}
+	return proc.Proc{
+		PID: pid, Name: name, Args: strings.Fields(cmd), Cmdline: cmd, Footprint: gib, Created: time.Now(),
+	}
 }
 
 func TestTierOf(t *testing.T) {
@@ -41,7 +43,18 @@ func TestTierOf(t *testing.T) {
 		{name: "arc inside search", proc: mkProc(15, "searched", "searched --index"), want: score.TierNeutral},
 		{name: "tsc inside a word", proc: mkProc(16, "itsctl", "itsctl run"), want: score.TierNeutral},
 		{name: "digit suffix", proc: mkProc(17, "iTerm2", "iTerm2"), want: score.TierLastResort},
-		{name: "later whole word", proc: mkProc(18, "node", "node unicode/code"), want: score.TierLastResort},
+		{name: "argument is not a program", proc: mkProc(18, "git", "git log -- src/code"), want: score.TierNeutral},
+		{name: "inline shell code", proc: mkProc(19, "zsh", "zsh -c eslint"), want: score.TierNeutral},
+		{
+			proc: mkProc(20, "node", "node /x/node_modules/pyright/langserver.index.js --stdio"),
+			want: score.TierDisposable, name: "npm package",
+		},
+		{
+			proc: mkProc(21, "node", "node /x/node_modules/@anthropic-ai/claude-code/cli.js"),
+			want: score.TierLastResort, name: "scoped npm package",
+		},
+		{name: "python module", proc: mkProc(22, "python3.13", "python3.13 -m aider"), want: score.TierLastResort},
+		{name: "listed compound", proc: mkProc(23, "xcodebuild", "xcodebuild test"), want: score.TierLastResort},
 		{name: "mystery", proc: mkProc(8, "mystery", "mystery --flag"), want: score.TierNeutral},
 		{
 			proc: mkProc(9, "mediaanalysisd", "/usr/libexec/mediaanalysisd"),
@@ -147,6 +160,7 @@ func TestScore(t *testing.T) {
 			var best int32
 			bestScore := -1.0
 			for _, p := range tt.procs {
+				p.Args = strings.Fields(p.Cmdline)
 				s, _ := sc.Score(p, now)
 				if s > bestScore {
 					bestScore, best = s, p.PID
@@ -163,7 +177,8 @@ func TestScore_GrowthAndCPURecorded(t *testing.T) {
 	t.Parallel()
 	sc := score.New(nil, nil, nil)
 	t0 := time.Now()
-	p := proc.Proc{PID: 7, Name: "node", Cmdline: "node tsc --watch", Footprint: 2 * gib, Created: t0}
+	p := mkProc(7, "node", "node tsc --watch")
+	p.Footprint, p.Created = 2*gib, t0
 	sc.Observe([]proc.Proc{p}, t0)
 
 	t1 := t0.Add(10 * time.Second)

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -35,7 +36,15 @@ type fakeSys struct {
 func (f *fakeSys) Memory() (mem.Status, error) {
 	return mem.Status{Level: f.level, SwapUsed: f.swapUsed, Load1: f.load1}, nil
 }
-func (f *fakeSys) Processes() ([]proc.Proc, error) { return f.procs, nil }
+
+func (f *fakeSys) Processes() ([]proc.Proc, error) {
+	for i := range f.procs {
+		f.procs[i].Args = strings.Fields(f.procs[i].Cmdline)
+	}
+
+	return f.procs, nil
+}
+
 func (f *fakeSys) Signal(pid int32, sig syscall.Signal) error {
 	f.calls = append(f.calls, call{pid: pid, sig: sig})
 	if f.deny[pid] {

@@ -655,10 +655,8 @@ func (g *Guard) heldPIDs() map[int32]bool {
 
 func topCandidates(cands []scored) []journal.Candidate {
 	top := make([]journal.Candidate, 0, topN)
-	for i, c := range cands {
-		if i >= topN {
-			break
-		}
+	for i := range cands[:min(len(cands), topN)] {
+		c := &cands[i]
 		top = append(top, journal.Candidate{
 			PID: c.p.PID, Name: c.p.Name,
 			Footprint: c.p.Footprint, Score: c.score, Reason: strings.Join(c.reasons, " "),
