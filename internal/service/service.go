@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"time"
 )
 
 // Label is the launchd job label.
@@ -18,6 +19,9 @@ const Label = "com.kyleking.sys-guardian"
 const (
 	dirPerm  = 0o750
 	filePerm = 0o600
+	// Past the 20s exit timeout after which launchd kills the job.
+	bootoutTimeout = 30 * time.Second
+	bootoutPoll    = 100 * time.Millisecond
 )
 
 // ProcessType=Interactive keeps app-level resource limits: Background-class
@@ -78,6 +82,9 @@ func Install(ctx context.Context, logDir string) (string, error) {
 		if out, err := exec.CommandContext(ctx, "launchctl", "bootout", domain+"/"+Label).CombinedOutput(); err != nil {
 			return plist, fmt.Errorf("launchctl bootout: %w: %s", err, string(out))
 		}
+		if err := waitGone(ctx); err != nil {
+			return plist, err
+		}
 	}
 	//nolint:gosec // G204: fixed binary, operator-owned paths
 	if out, err := exec.CommandContext(ctx, "launchctl", "bootstrap", domain, plist).CombinedOutput(); err != nil {
@@ -85,6 +92,24 @@ func Install(ctx context.Context, logDir string) (string, error) {
 	}
 
 	return plist, nil
+}
+
+// bootout returns while the job is still exiting, and bootstrap fails until it is gone.
+func waitGone(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, bootoutTimeout)
+	defer cancel()
+	for Running(ctx) {
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("waiting for the old agent to exit: %w", ctx.Err())
+		case <-time.After(bootoutPoll):
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("waiting for the old agent to exit: %w", err)
+	}
+
+	return nil
 }
 
 // Uninstall bootouts the agent and deletes its plist.
