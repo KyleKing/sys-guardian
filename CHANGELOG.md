@@ -1,3 +1,11 @@
+## v1.5.4 (2026-12-02)
+
+### Fix
+
+- **report**: show recent interventions in status instead of a screen of snapshots
+- **score**: match tier patterns as whole words so arc no longer catches search
+- **guard**: escalate on swap growth only inside a spike window, never from a load storm alone
+
 ## v1.5.3 (2026-12-02)
 
 ### Fix
