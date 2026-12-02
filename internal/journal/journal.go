@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -117,27 +118,22 @@ func (w *Writer) Close() error {
 	return nil
 }
 
-// Tail returns the last n events in path, oldest first.
-func Tail(path string, n int) ([]Event, error) {
+// Tail returns the last n events in path accepted by keep, oldest first.
+func Tail(path string, n int, keep func(Event) bool) ([]Event, error) {
 	raw, err := os.ReadFile(path) //nolint:gosec // G304: path is the operator-owned log file
 	if err != nil {
 		return nil, fmt.Errorf("reading journal %s: %w", path, err)
 	}
 	lines := strings.Split(strings.TrimRight(string(raw), "\n"), "\n")
-	if len(lines) > n {
-		lines = lines[len(lines)-n:]
-	}
-	events := make([]Event, 0, len(lines))
-	for _, line := range lines {
-		if line == "" {
-			continue
-		}
+	events := make([]Event, 0, max(0, min(n, len(lines))))
+	for i := len(lines) - 1; i >= 0 && len(events) < n; i-- {
 		var e Event
-		if err := json.Unmarshal([]byte(line), &e); err != nil {
+		if err := json.Unmarshal([]byte(lines[i]), &e); err != nil || !keep(e) {
 			continue
 		}
 		events = append(events, e)
 	}
+	slices.Reverse(events)
 
 	return events, nil
 }

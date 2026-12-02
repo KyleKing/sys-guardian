@@ -671,7 +671,7 @@ func TestObserve_SignalsNothing(t *testing.T) {
 	if err := jw.Close(); err != nil {
 		t.Fatalf("close: %v", err)
 	}
-	events, err := journal.Tail(filepath.Join(dir, "events.jsonl"), 50)
+	events, err := journal.Tail(filepath.Join(dir, "events.jsonl"), 50, func(journal.Event) bool { return true })
 	if err != nil {
 		t.Fatalf("tail: %v", err)
 	}

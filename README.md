@@ -45,7 +45,7 @@ go install github.com/kyleking/sys-guardian/cmd/sys-guardian@latest
 ```bash
 sys-guardian check       # memory level + current victim ranking
 sys-guardian install     # write + bootstrap the LaunchAgent (runs daemon)
-sys-guardian status      # level, agent state, recent journal events
+sys-guardian status      # level, agent state, recent interventions
 sys-guardian log -n 50   # journal tail
 sys-guardian uninstall   # bootout + remove the agent
 ```

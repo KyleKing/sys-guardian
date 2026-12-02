@@ -52,7 +52,7 @@ func Check(cfg config.Config) error {
 	return nil
 }
 
-// Status prints the live pressure line, agent state, and the journal tail.
+// Status prints the live pressure line, agent state, and recent interventions.
 func Status(eventsPath string, n int) error {
 	st, err := mem.Read()
 	if err != nil {
@@ -62,12 +62,16 @@ func Status(eventsPath string, n int) error {
 		st.Level, float64(st.SwapUsed)/bytesPerGiB, float64(st.SwapTotal)/bytesPerGiB,
 		service.Running(context.Background()))
 
-	return Log(eventsPath, n)
+	return printTail(eventsPath, n, func(e journal.Event) bool { return e.Kind != journal.KindSnapshot })
 }
 
 // Log prints the last n journal events.
 func Log(eventsPath string, n int) error {
-	events, err := journal.Tail(eventsPath, n)
+	return printTail(eventsPath, n, func(journal.Event) bool { return true })
+}
+
+func printTail(eventsPath string, n int, keep func(journal.Event) bool) error {
+	events, err := journal.Tail(eventsPath, n, keep)
 	if errors.Is(err, os.ErrNotExist) {
 		fmt.Println("no journal yet at " + eventsPath)
 		return nil

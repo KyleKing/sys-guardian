@@ -257,7 +257,7 @@ Usage:
 Commands:
   daemon      Run the monitor loop (default; launchd runs this)
   check       Print memory level and the current victim ranking, then exit
-  status      Print level, agent state, and recent events
+  status      Print level, agent state, and recent interventions
   log         Print recent journal events (-n to change count)
   install     Write and bootstrap the LaunchAgent (%s)
   uninstall   Bootout and remove the LaunchAgent
