@@ -1,3 +1,11 @@
+## v1.5.5 (2026-12-02)
+
+### Fix
+
+- **report**: drop decisions with no victim from status
+- **service**: wait for the old agent to exit before bootstrapping on reinstall
+- **score**: match built-in tiers on program names instead of every argument
+
 ## v1.5.4 (2026-12-02)
 
 ### Fix
