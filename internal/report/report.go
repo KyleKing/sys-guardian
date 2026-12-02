@@ -62,7 +62,11 @@ func Status(eventsPath string, n int) error {
 		st.Level, float64(st.SwapUsed)/bytesPerGiB, float64(st.SwapTotal)/bytesPerGiB,
 		service.Running(context.Background()))
 
-	return printTail(eventsPath, n, func(e journal.Event) bool { return e.Kind != journal.KindSnapshot })
+	return printTail(eventsPath, n, isIntervention)
+}
+
+func isIntervention(e journal.Event) bool {
+	return e.Kind != journal.KindSnapshot && (e.Kind != journal.KindDecision || e.Action != "")
 }
 
 // Log prints the last n journal events.
