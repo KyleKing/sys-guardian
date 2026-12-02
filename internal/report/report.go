@@ -48,7 +48,7 @@ func Check(cfg config.Config) error {
 	rows := make([]ranked, 0, showTop)
 	for _, p := range procs {
 		s, reasons := sc.Score(p, now)
-		if s <= 0 || p.RSS < cfg.MemFloorBytes() {
+		if s <= 0 || p.Footprint < cfg.MemFloorBytes() {
 			continue
 		}
 		rows = append(rows, ranked{p: p, s: s, r: reasons})
@@ -63,8 +63,8 @@ func Check(cfg config.Config) error {
 		if i >= showTop {
 			break
 		}
-		fmt.Printf("  %6.2f  %-24s pid=%-6d rss=%.1fGB  %s\n",
-			rw.s, rw.p.Name, rw.p.PID, float64(rw.p.RSS)/bytesPerGiB, strings.Join(rw.r, " "))
+		fmt.Printf("  %6.2f  %-24s pid=%-6d mem=%.1fGB  %s\n",
+			rw.s, rw.p.Name, rw.p.PID, float64(rw.p.Footprint)/bytesPerGiB, strings.Join(rw.r, " "))
 	}
 
 	return nil

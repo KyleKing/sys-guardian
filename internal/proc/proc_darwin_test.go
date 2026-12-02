@@ -22,7 +22,7 @@ func TestList_FindsSelf(t *testing.T) {
 			continue
 		}
 		ppid := int32(os.Getppid()) //nolint:gosec // G115: pids fit int32
-		if p.RSS == 0 || p.PPID != ppid || p.Name == "" {
+		if p.Footprint == 0 || p.PPID != ppid || p.Name == "" {
 			t.Errorf("suspicious self snapshot: %+v", p)
 		}
 		if p.Created.IsZero() {

@@ -119,9 +119,9 @@ func tscTree() []proc.Proc {
 	now := time.Now()
 
 	return []proc.Proc{
-		{PID: 100, PPID: 1, Name: "node", Cmdline: "node tsc --watch", RSS: 4 * gib, Created: now},
-		{PID: 101, PPID: 100, Name: "node", Cmdline: "node tsc-worker", RSS: gib, Created: now},
-		{PID: 50, PPID: 1, Name: "app", Cmdline: "app", RSS: 5 * gib, Created: now},
+		{PID: 100, PPID: 1, Name: "node", Cmdline: "node tsc --watch", Footprint: 4 * gib, Created: now},
+		{PID: 101, PPID: 100, Name: "node", Cmdline: "node tsc-worker", Footprint: gib, Created: now},
+		{PID: 50, PPID: 1, Name: "app", Cmdline: "app", Footprint: 5 * gib, Created: now},
 	}
 }
 
@@ -238,8 +238,8 @@ func burnProcs() []proc.Proc {
 	now := time.Now()
 
 	return []proc.Proc{
-		{PID: 100, PPID: 1, Name: "node", Cmdline: "node tsc --watch", RSS: 4 * gib, Created: now},
-		{PID: 300, PPID: 1, Name: "app", Cmdline: "app", RSS: 5 * gib, Created: now},
+		{PID: 100, PPID: 1, Name: "node", Cmdline: "node tsc --watch", Footprint: 4 * gib, Created: now},
+		{PID: 300, PPID: 1, Name: "app", Cmdline: "app", Footprint: 5 * gib, Created: now},
 	}
 }
 
@@ -300,9 +300,9 @@ func loadProcs() []proc.Proc {
 	now := time.Now()
 
 	return []proc.Proc{
-		{PID: 400, PPID: 1, Name: "python3.12", Cmdline: "python -u -c worker", RSS: 200 << 20, Created: now},
-		{PID: 401, PPID: 1, Name: "python3.12", Cmdline: "python -u -c worker", RSS: 180 << 20, Created: now},
-		{PID: 70, PPID: 1, Name: "wezterm-gui", Cmdline: "wezterm-gui", RSS: gib, Created: now},
+		{PID: 400, PPID: 1, Name: "python3.12", Cmdline: "python -u -c worker", Footprint: 200 << 20, Created: now},
+		{PID: 401, PPID: 1, Name: "python3.12", Cmdline: "python -u -c worker", Footprint: 180 << 20, Created: now},
+		{PID: 70, PPID: 1, Name: "wezterm-gui", Cmdline: "wezterm-gui", Footprint: gib, Created: now},
 	}
 }
 
@@ -370,12 +370,12 @@ func TestLoad_PausesStormSpawnPoint(t *testing.T) {
 	t.Parallel()
 	now := time.Now()
 	h := newHarnessCfg(t, []proc.Proc{
-		{PID: 90, PPID: 1, Name: "zsh", Cmdline: "zsh", RSS: 50 << 20, Created: now},
-		{PID: 400, PPID: 90, Name: "python3.12", Cmdline: "python -u -c bot", RSS: 200 << 20, Created: now},
-		{PID: 401, PPID: 400, Name: "git", Cmdline: "git grep x", RSS: 100 << 20, Created: now},
-		{PID: 402, PPID: 400, Name: "git", Cmdline: "git grep y", RSS: 100 << 20, Created: now},
-		{PID: 403, PPID: 400, Name: "git", Cmdline: "git grep z", RSS: 100 << 20, Created: now},
-		{PID: 500, PPID: 1, Name: "node", Cmdline: "npm exec mcp", RSS: 150 << 20, Created: now},
+		{PID: 90, PPID: 1, Name: "zsh", Cmdline: "zsh", Footprint: 50 << 20, Created: now},
+		{PID: 400, PPID: 90, Name: "python3.12", Cmdline: "python -u -c bot", Footprint: 200 << 20, Created: now},
+		{PID: 401, PPID: 400, Name: "git", Cmdline: "git grep x", Footprint: 100 << 20, Created: now},
+		{PID: 402, PPID: 400, Name: "git", Cmdline: "git grep y", Footprint: 100 << 20, Created: now},
+		{PID: 403, PPID: 400, Name: "git", Cmdline: "git grep z", Footprint: 100 << 20, Created: now},
+		{PID: 500, PPID: 1, Name: "node", Cmdline: "npm exec mcp", Footprint: 150 << 20, Created: now},
 	}, 70, func(c *guard.Config) {
 		c.LoadPerCore = 1.5
 		c.LoadResumePerCore = 0.8
@@ -408,13 +408,13 @@ func TestLoad_IneligibleParentIsBoundary(t *testing.T) {
 	t.Parallel()
 	now := time.Now()
 	h := newHarnessCfg(t, []proc.Proc{
-		{PID: 90, PPID: 1, Name: "zsh", Cmdline: "zsh", RSS: 50 << 20, Created: now},
+		{PID: 90, PPID: 1, Name: "zsh", Cmdline: "zsh", Footprint: 50 << 20, Created: now},
 		{
 			PID: 300, PPID: 90, Name: "python3.12",
-			Cmdline: "python /private/tmp/claude-501/x/measure.py", RSS: 200 << 20, Created: now,
+			Cmdline: "python /private/tmp/claude-501/x/measure.py", Footprint: 200 << 20, Created: now,
 		},
-		{PID: 400, PPID: 300, Name: "python3.12", Cmdline: "python -c worker", RSS: 150 << 20, Created: now},
-		{PID: 401, PPID: 400, Name: "git", Cmdline: "git grep x", RSS: 100 << 20, Created: now},
+		{PID: 400, PPID: 300, Name: "python3.12", Cmdline: "python -c worker", Footprint: 150 << 20, Created: now},
+		{PID: 401, PPID: 400, Name: "git", Cmdline: "git grep x", Footprint: 100 << 20, Created: now},
 	}, 70, func(c *guard.Config) {
 		c.LoadPerCore = 1.5
 		c.LoadResumePerCore = 0.8
@@ -446,7 +446,7 @@ func TestLoad_HoldsCapped(t *testing.T) {
 	for i := range 10 {
 		procs = append(procs, proc.Proc{
 			PID: int32(1000 + i), PPID: 1,
-			Name: "worker", Cmdline: "worker", RSS: 100 << 20, Created: now,
+			Name: "worker", Cmdline: "worker", Footprint: 100 << 20, Created: now,
 		})
 	}
 	h := newHarnessCfg(t, procs, 70, func(c *guard.Config) {
@@ -495,8 +495,8 @@ func hogProcs() []proc.Proc {
 	now := time.Now()
 
 	return []proc.Proc{
-		{PID: 200, PPID: 1, Name: "node", Cmdline: "node tsc --watch", RSS: 7 * gib, Created: now},
-		{PID: 300, PPID: 1, Name: "app", Cmdline: "app", RSS: 8 * gib, Created: now},
+		{PID: 200, PPID: 1, Name: "node", Cmdline: "node tsc --watch", Footprint: 7 * gib, Created: now},
+		{PID: 300, PPID: 1, Name: "app", Cmdline: "app", Footprint: 8 * gib, Created: now},
 	}
 }
 
@@ -536,7 +536,7 @@ func TestHog_FrozenWhileHealthy_EscalatesUnderPressure(t *testing.T) {
 func TestKilled_NotRepickedImmediately(t *testing.T) {
 	t.Parallel()
 	procs := []proc.Proc{
-		{PID: 200, PPID: 1, Name: "node", Cmdline: "node tsc --watch", RSS: 7 * gib, Created: time.Now()},
+		{PID: 200, PPID: 1, Name: "node", Cmdline: "node tsc --watch", Footprint: 7 * gib, Created: time.Now()},
 	}
 	h := newHarness(t, procs, 15)
 	h.guard.Tick()
@@ -566,7 +566,7 @@ func TestHog_ResumedWhenBackUnderCap(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, hogProcs(), 70)
 	h.guard.Tick()
-	h.sys.procs[0].RSS = 3 * gib
+	h.sys.procs[0].Footprint = 3 * gib
 	h.guard.Tick()
 	if !hasCall(h.sys.calls, syscall.SIGCONT, 200) {
 		t.Errorf("hog under cap not resumed: %+v", h.sys.calls)
@@ -677,7 +677,7 @@ func TestEPERM_VictimDroppedAndNextPicked(t *testing.T) {
 func TestLastResort_OnlyAtCritical(t *testing.T) {
 	t.Parallel()
 	procs := []proc.Proc{
-		{PID: 70, PPID: 1, Name: "wezterm-gui", Cmdline: "wezterm-gui", RSS: 4 * gib, Created: time.Now()},
+		{PID: 70, PPID: 1, Name: "wezterm-gui", Cmdline: "wezterm-gui", Footprint: 4 * gib, Created: time.Now()},
 	}
 	h := newHarness(t, procs, 15)
 	h.guard.Tick()
@@ -696,7 +696,7 @@ func TestAdopt_RestoresPausedState(t *testing.T) {
 	dir := t.TempDir()
 	created := time.Now().Truncate(time.Second)
 	recs := []map[string]any{
-		{"pid": 100, "name": "node", "rss": 4 * gib, "created": created, "stopped_at": created},
+		{"pid": 100, "name": "node", "footprint": 4 * gib, "created": created, "stopped_at": created},
 	}
 	raw, err := json.Marshal(recs)
 	if err != nil {
@@ -711,7 +711,7 @@ func TestAdopt_RestoresPausedState(t *testing.T) {
 		t.Fatalf("journal: %v", err)
 	}
 	procs := []proc.Proc{
-		{PID: 100, PPID: 1, Name: "node", Cmdline: "node tsc", RSS: 4 * gib, Created: created},
+		{PID: 100, PPID: 1, Name: "node", Cmdline: "node tsc", Footprint: 4 * gib, Created: created},
 	}
 	fs := &fakeSys{level: 50, procs: procs, deny: map[int32]bool{}}
 	g := guard.New(guard.Config{

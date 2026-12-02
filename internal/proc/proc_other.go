@@ -58,12 +58,12 @@ func read(p *process.Process) (Proc, error) {
 	}
 
 	return Proc{
-		PID:      p.Pid,
-		PPID:     ppid,
-		Name:     name,
-		Cmdline:  cmdline,
-		RSS:      minfo.RSS,
-		CPUTotal: times.User + times.System,
-		Created:  time.Unix(created/msecPerSec, 0),
+		PID:       p.Pid,
+		PPID:      ppid,
+		Name:      name,
+		Cmdline:   cmdline,
+		Footprint: minfo.RSS,
+		CPUTotal:  times.User + times.System,
+		Created:   time.Unix(created/msecPerSec, 0),
 	}, nil
 }

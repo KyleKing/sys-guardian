@@ -5,11 +5,12 @@ import "time"
 
 // Proc is a point-in-time snapshot of one process.
 type Proc struct {
-	Created  time.Time
-	Name     string
-	Cmdline  string
-	RSS      uint64
-	CPUTotal float64
-	PID      int32
-	PPID     int32
+	Created time.Time
+	Name    string
+	Cmdline string
+	// Footprint counts compressed and swapped pages on darwin; elsewhere it is RSS.
+	Footprint uint64
+	CPUTotal  float64
+	PID       int32
+	PPID      int32
 }

@@ -17,32 +17,25 @@ import (
 )
 
 const (
-	libSystemPath   = "/usr/lib/libSystem.B.dylib"
-	procPIDTaskInfo = 4 // PROC_PIDTASKINFO
-	nsecPerSec      = 1e9
-	maxCommLen      = 15 // p_comm truncates past this; extend from argv[0]
+	libSystemPath = "/usr/lib/libSystem.B.dylib"
+	rusageInfoV0  = 0 // RUSAGE_INFO_V0
+	nsecPerSec    = 1e9
+	maxCommLen    = 15 // p_comm truncates past this; extend from argv[0]
 )
 
-// procTaskInfo mirrors XNU's struct proc_taskinfo.
-type procTaskInfo struct {
-	VirtualSize      uint64
+// rusageInfo mirrors XNU's struct rusage_info_v0.
+type rusageInfo struct {
+	UUID             [16]byte
+	UserTime         uint64
+	SystemTime       uint64
+	PkgIdleWkups     uint64
+	InterruptWkups   uint64
+	Pageins          uint64
+	WiredSize        uint64
 	ResidentSize     uint64
-	TotalUser        uint64
-	TotalSystem      uint64
-	ThreadsUser      uint64
-	ThreadsSystem    uint64
-	Policy           int32
-	Faults           int32
-	Pageins          int32
-	CowFaults        int32
-	MessagesSent     int32
-	MessagesReceived int32
-	SyscallsMach     int32
-	SyscallsUnix     int32
-	CSW              int32
-	Threadnum        int32
-	Numrunning       int32
-	Priority         int32
+	PhysFootprint    uint64
+	ProcStartAbstime uint64
+	ProcExitAbstime  uint64
 }
 
 type timebaseInfo struct {
@@ -50,17 +43,17 @@ type timebaseInfo struct {
 	denom  uint32
 }
 
-// proc_pidinfo writes proc_taskinfo by struct size; a drifted field shifts
+// proc_pid_rusage writes rusage_info_v0 by flavor; a drifted field shifts
 // every field after it.
-const taskInfoSize = 96
+const rusageInfoSize = 96
 
 var (
-	_ [taskInfoSize - unsafe.Sizeof(procTaskInfo{})]byte
-	_ [unsafe.Sizeof(procTaskInfo{}) - taskInfoSize]byte
+	_ [rusageInfoSize - unsafe.Sizeof(rusageInfo{})]byte
+	_ [unsafe.Sizeof(rusageInfo{}) - rusageInfoSize]byte
 )
 
 var (
-	procPidInfo      func(pid, flavor int32, arg uint64, buf unsafe.Pointer, size int32) int32
+	procPidRusage    func(pid, flavor int32, buf unsafe.Pointer) int32
 	machTimebaseInfo func(info *timebaseInfo) int32
 	timescale        float64
 	bindOnce         sync.Once
@@ -75,7 +68,7 @@ func bind() error {
 
 			return
 		}
-		purego.RegisterLibFunc(&procPidInfo, h, "proc_pidinfo")
+		purego.RegisterLibFunc(&procPidRusage, h, "proc_pid_rusage")
 		purego.RegisterLibFunc(&machTimebaseInfo, h, "mach_timebase_info")
 		var tb timebaseInfo
 		machTimebaseInfo(&tb)
@@ -85,7 +78,7 @@ func bind() error {
 	return errBind
 }
 
-// List snapshots all visible processes. Each process costs one proc_pidinfo
+// List snapshots all visible processes. Each process costs one proc_pid_rusage
 // and one kern.procargs2 sysctl; names, PPIDs, and start times come from the
 // single kern.proc.all bulk read. Processes that exit or refuse inspection
 // mid-scan are skipped.
@@ -113,10 +106,9 @@ func read(k *unix.KinfoProc) (Proc, bool) {
 	if pid == 0 {
 		return Proc{}, false
 	}
-	var ti procTaskInfo
-	//nolint:gosec // G103: proc_pidinfo writes into ti by address, its ABI
-	ret := procPidInfo(pid, procPIDTaskInfo, 0, unsafe.Pointer(&ti), int32(unsafe.Sizeof(ti)))
-	if ret <= 0 {
+	var ru rusageInfo
+	//nolint:gosec // G103: proc_pid_rusage writes into ru by address, its ABI
+	if procPidRusage(pid, rusageInfoV0, unsafe.Pointer(&ru)) != 0 {
 		return Proc{}, false
 	}
 
@@ -133,12 +125,12 @@ func read(k *unix.KinfoProc) (Proc, bool) {
 	}
 
 	return Proc{
-		PID:      pid,
-		PPID:     k.Eproc.Ppid,
-		Name:     name,
-		Cmdline:  cmdline,
-		RSS:      ti.ResidentSize,
-		CPUTotal: float64(ti.TotalUser+ti.TotalSystem) * timescale,
+		PID:       pid,
+		PPID:      k.Eproc.Ppid,
+		Name:      name,
+		Cmdline:   cmdline,
+		Footprint: ru.PhysFootprint,
+		CPUTotal:  float64(ru.UserTime+ru.SystemTime) * timescale,
 		Created: time.Unix(k.Proc.P_starttime.Sec,
 			int64(k.Proc.P_starttime.Usec)*int64(time.Microsecond)),
 	}, true

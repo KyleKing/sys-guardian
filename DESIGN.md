@@ -8,10 +8,11 @@
   load1/5/15, and swap/phys totals via gopsutil. The implementation is
   build-tagged darwin with an erroring stub on other OSes, so Linux CI still
   compiles and lints the package
-- `internal/proc` — process snapshot (pid, ppid, name, cmdline, RSS, CPU time,
-  start time) via one bulk `kern.proc.all` read plus one `proc_pidinfo` per
+- `internal/proc` — process snapshot (pid, ppid, name, cmdline, physical footprint,
+  CPU time,
+  start time) via one bulk `kern.proc.all` read plus one `proc_pid_rusage` per
   process; gopsutil supplies the non-darwin fallback
-- `internal/score` — victim ranking: RSS_GiB × tier × age × growth × cpu, with a
+- `internal/score` — victim ranking: footprint_GiB × tier × age × growth × cpu, with a
   human-readable reason per factor for the journal. Tiers: `never` >
   `disposable` > `last_resort` > `neutral`, matched as substrings over name +
   cmdline; Apple platform binaries (argv[0] under `/System`, `/usr/libexec`,
@@ -29,7 +30,7 @@
   PID + start time); `Run` resumes everything it paused on exit.
 - `internal/journal` — append-only JSONL at `~/Library/Logs/sys-guardian/
   events.jsonl`: `snapshot` every tick (level, swap, load averages, top-5 by
-  RSS and by recent CPU), `decision` (top-5 scored candidates + chosen
+  footprint and by recent CPU), `decision` (top-5 scored candidates + chosen
   action), `action`, `resume`. This doubles as the tuning dataset for
   observe mode.
 - `internal/notify` — transient banners for pause/resume, sticky `display

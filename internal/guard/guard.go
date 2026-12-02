@@ -63,7 +63,7 @@ type Config struct {
 	// the last spike (renewed by continued growth), so its victims are not
 	// resumed mid-storm. Zero disables it.
 	SpikeHold time.Duration
-	// HogBytes pauses a disposable process over this RSS even when the system
+	// HogBytes pauses a disposable process over this footprint even when the system
 	// is healthy; a slow leak otherwise never trips the pressure triggers.
 	// It stays frozen until real pressure escalates it like any held victim.
 	// Zero disables it.
@@ -99,7 +99,7 @@ type held struct {
 	parent    string
 	cmdline   string
 	tree      []int32
-	rss       uint64
+	footprint uint64
 	hog       bool
 }
 
@@ -109,7 +109,7 @@ type pausedRecord struct {
 	Name      string    `json:"name"`
 	Parent    string    `json:"parent,omitempty"`
 	Cmdline   string    `json:"cmdline,omitempty"`
-	RSS       uint64    `json:"rss"`
+	Footprint uint64    `json:"footprint"`
 	PID       int32     `json:"pid"`
 	Hog       bool      `json:"hog,omitempty"`
 }
@@ -403,7 +403,7 @@ func (g *Guard) escalate(now time.Time, procs []proc.Proc, low, growing bool) {
 			g.signalTree(h, syscall.SIGTERM, "term")
 			g.journal.Log(journal.Event{
 				Time: now, Kind: journal.KindAction, Action: "term",
-				PID: pid, Name: h.name, RSS: h.rss, Msg: h.detail(reason, now),
+				PID: pid, Name: h.name, Footprint: h.footprint, Msg: h.detail(reason, now),
 			})
 
 			continue
@@ -413,10 +413,10 @@ func (g *Guard) escalate(now time.Time, procs []proc.Proc, low, growing bool) {
 			detail := h.detail(reason, now)
 			g.journal.Log(journal.Event{
 				Time: now, Kind: journal.KindAction, Action: "kill",
-				PID: pid, Name: h.name, RSS: h.rss, Msg: detail,
+				PID: pid, Name: h.name, Footprint: h.footprint, Msg: detail,
 			})
 			g.alert("sys-guardian", fmt.Sprintf("killed %s (%s)\n%s",
-				h.name, gib(h.rss), strings.ReplaceAll(detail, "; ", "\n")))
+				h.name, gib(h.footprint), strings.ReplaceAll(detail, "; ", "\n")))
 			for _, tpid := range h.tree {
 				if p, ok := byPID[tpid]; ok {
 					g.killed[keyOf(p)] = now
@@ -434,19 +434,19 @@ func keyOf(p proc.Proc) string {
 	return p.Name + "\x00" + p.Cmdline
 }
 
-// stillOverCap returns held hogs whose RSS still exceeds the ceiling; they
+// stillOverCap returns held hogs whose footprint still exceeds the ceiling; they
 // stay paused through recovery rather than re-admitted while still huge.
 func (g *Guard) stillOverCap(procs []proc.Proc) map[int32]bool {
 	if len(g.held) == 0 || g.cfg.HogBytes == 0 {
 		return nil
 	}
-	rss := make(map[int32]uint64, len(procs))
+	sizes := make(map[int32]uint64, len(procs))
 	for _, p := range procs {
-		rss[p.PID] = p.RSS
+		sizes[p.PID] = p.Footprint
 	}
 	keep := map[int32]bool{}
 	for pid, h := range g.held {
-		if h.hog && rss[pid] >= g.cfg.HogBytes {
+		if h.hog && sizes[pid] >= g.cfg.HogBytes {
 			keep[pid] = true
 		}
 	}
@@ -475,7 +475,7 @@ func (g *Guard) maybePause(st mem.Status, procs []proc.Proc, now time.Time, spik
 		ev.Action = verb
 		ev.PID = victim.p.PID
 		ev.Name = victim.p.Name
-		ev.RSS = victim.p.RSS
+		ev.Footprint = victim.p.Footprint
 	}
 	g.journal.Log(ev)
 
@@ -483,19 +483,19 @@ func (g *Guard) maybePause(st mem.Status, procs []proc.Proc, now time.Time, spik
 		return
 	}
 	sub := fmt.Sprintf("paused %s — memory pressure", victim.p.Name)
-	body := fmt.Sprintf("RSS %s · %d%% free\nresumes when clear",
-		gib(victim.p.RSS), st.Level)
+	body := fmt.Sprintf("using %s · %d%% free\nresumes when clear",
+		gib(victim.p.Footprint), st.Level)
 	g.pauseTree(victim, procs, now, false, sub, body)
 }
 
-// maybePauseHog freezes a disposable process over the RSS ceiling while the
+// maybePauseHog freezes a disposable process over the memory ceiling while the
 // system is otherwise healthy. Reports whether a victim was paused.
 func (g *Guard) maybePauseHog(st mem.Status, procs []proc.Proc, now time.Time) bool {
 	if g.cfg.HogBytes == 0 {
 		return false
 	}
 	victim, top := g.pickDisposable(procs, now, func(p proc.Proc) bool {
-		return p.RSS >= g.cfg.HogBytes
+		return p.Footprint >= g.cfg.HogBytes
 	})
 	if victim == nil {
 		return false
@@ -503,11 +503,11 @@ func (g *Guard) maybePauseHog(st mem.Status, procs []proc.Proc, now time.Time) b
 	verb, dry := g.dryVerb()
 	g.journal.Log(journal.Event{
 		Time: now, Kind: journal.KindDecision, Level: st.Level, Dry: dry, Top: top,
-		Action: verb, PID: victim.p.PID, Name: victim.p.Name, RSS: victim.p.RSS,
+		Action: verb, PID: victim.p.PID, Name: victim.p.Name, Footprint: victim.p.Footprint,
 		Msg: "trigger=hog_ceiling",
 	})
 	sub := fmt.Sprintf("paused %s — over the process ceiling", victim.p.Name)
-	body := fmt.Sprintf("RSS %s\nheld until back under the ceiling", gib(victim.p.RSS))
+	body := fmt.Sprintf("using %s\nheld until back under the ceiling", gib(victim.p.Footprint))
 	g.pauseTree(victim, procs, now, true, sub, body)
 
 	return true
@@ -531,7 +531,7 @@ func (g *Guard) maybePauseBurn(st mem.Status, procs []proc.Proc, now time.Time) 
 	cpu, _ := g.scorer.RecentCPU(victim.p, now)
 	g.journal.Log(journal.Event{
 		Time: now, Kind: journal.KindDecision, Level: st.Level, Dry: dry, Top: top,
-		Action: verb, PID: victim.p.PID, Name: victim.p.Name, RSS: victim.p.RSS,
+		Action: verb, PID: victim.p.PID, Name: victim.p.Name, Footprint: victim.p.Footprint,
 		Msg: fmt.Sprintf("trigger=cpu_burn cpu=%d%%", int(cpu)),
 	})
 	sub := fmt.Sprintf("paused %s — sustained CPU burn", victim.p.Name)
@@ -556,7 +556,7 @@ func (g *Guard) maybePauseLoad(st mem.Status, procs []proc.Proc, now time.Time) 
 	verb, dry := g.dryVerb()
 	g.journal.Log(journal.Event{
 		Time: now, Kind: journal.KindDecision, Level: st.Level, Dry: dry, Top: top,
-		Action: verb, PID: victim.p.PID, Name: victim.p.Name, RSS: victim.p.RSS,
+		Action: verb, PID: victim.p.PID, Name: victim.p.Name, Footprint: victim.p.Footprint,
 		Msg: fmt.Sprintf("trigger=system_load cpu=%d%%", int(victim.score)),
 	})
 	sub := fmt.Sprintf("paused %s — load storm", victim.p.Name)
@@ -578,7 +578,7 @@ func (g *Guard) pauseTree(victim *scored, procs []proc.Proc, now time.Time,
 	hog bool, sub, body string,
 ) {
 	h := &held{
-		name: victim.p.Name, rss: victim.p.RSS, created: victim.p.Created,
+		name: victim.p.Name, footprint: victim.p.Footprint, created: victim.p.Created,
 		parent: parentName(victim.p.PPID, procs), cmdline: victim.p.Cmdline,
 		stoppedAt: now, tree: treeOf(victim.p.PID, procs), hog: hog,
 	}
@@ -658,7 +658,7 @@ func topCandidates(cands []scored) []journal.Candidate {
 		}
 		top = append(top, journal.Candidate{
 			PID: c.p.PID, Name: c.p.Name,
-			RSS: c.p.RSS, Score: c.score, Reason: strings.Join(c.reasons, " "),
+			Footprint: c.p.Footprint, Score: c.score, Reason: strings.Join(c.reasons, " "),
 		})
 	}
 
@@ -672,7 +672,7 @@ func (g *Guard) pickVictim(st mem.Status, procs []proc.Proc) (*scored, []journal
 	cands := make([]scored, 0, len(procs))
 	now := g.now()
 	for _, p := range procs {
-		if !g.baseEligible(heldSet, p) || p.RSS < g.cfg.MemFloorBytes {
+		if !g.baseEligible(heldSet, p) || p.Footprint < g.cfg.MemFloorBytes {
 			continue
 		}
 		s, reasons := g.scorer.Score(p, now)
@@ -702,7 +702,7 @@ func (g *Guard) pickDisposable(procs []proc.Proc, now time.Time,
 	heldSet := g.heldPIDs()
 	cands := make([]scored, 0, len(procs))
 	for _, p := range procs {
-		if !g.baseEligible(heldSet, p) || p.RSS < g.cfg.MemFloorBytes ||
+		if !g.baseEligible(heldSet, p) || p.Footprint < g.cfg.MemFloorBytes ||
 			!eligible(p) {
 			continue
 		}
@@ -933,14 +933,14 @@ func (g *Guard) dropDead(procs []proc.Proc) {
 func (g *Guard) journalSnapshot(st mem.Status, procs []proc.Proc, now time.Time, swapDelta uint64) {
 	sorted := slices.Clone(procs)
 	slices.SortFunc(sorted, func(a, b proc.Proc) int {
-		return cmp.Compare(b.RSS, a.RSS)
+		return cmp.Compare(b.Footprint, a.Footprint)
 	})
 	top := make([]journal.Candidate, 0, topN)
 	for i, p := range sorted {
 		if i >= topN {
 			break
 		}
-		top = append(top, journal.Candidate{PID: p.PID, Name: p.Name, RSS: p.RSS})
+		top = append(top, journal.Candidate{PID: p.PID, Name: p.Name, Footprint: p.Footprint})
 	}
 	g.journal.Log(journal.Event{
 		Time: now, Kind: journal.KindSnapshot, Level: st.Level,
@@ -959,7 +959,7 @@ func (g *Guard) topCPU(procs []proc.Proc, now time.Time) []journal.Candidate {
 		if !ok {
 			continue
 		}
-		cpus = append(cpus, journal.Candidate{PID: p.PID, Name: p.Name, RSS: p.RSS, CPU: cpu})
+		cpus = append(cpus, journal.Candidate{PID: p.PID, Name: p.Name, Footprint: p.Footprint, CPU: cpu})
 	}
 	slices.SortFunc(cpus, func(a, b journal.Candidate) int {
 		return cmp.Compare(b.CPU, a.CPU)
@@ -979,7 +979,7 @@ func (g *Guard) savePaused() {
 	recs := make([]pausedRecord, 0, len(g.held))
 	for pid, h := range g.held {
 		recs = append(recs, pausedRecord{
-			PID: pid, Name: h.name, RSS: h.rss,
+			PID: pid, Name: h.name, Footprint: h.footprint,
 			Parent: h.parent, Cmdline: h.cmdline,
 			Created: h.created, StoppedAt: h.stoppedAt, Hog: h.hog,
 		})
@@ -1026,7 +1026,7 @@ func (g *Guard) adopt() {
 			continue
 		}
 		g.held[r.PID] = &held{
-			name: r.Name, rss: r.RSS, created: r.Created,
+			name: r.Name, footprint: r.Footprint, created: r.Created,
 			parent: r.Parent, cmdline: r.Cmdline,
 			stoppedAt: r.StoppedAt, tree: treeOf(r.PID, procs), hog: r.Hog,
 		}

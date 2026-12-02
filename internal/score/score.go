@@ -20,7 +20,7 @@ const (
 	TierDisposable             // restart-safe tools: watchers, LSPs, helpers
 )
 
-// Multipliers applied to a process's RSS in GiB.
+// Multipliers applied to a process's footprint in GiB.
 const (
 	multDisposable = 2.0
 	multLastResort = 0.15
@@ -94,7 +94,7 @@ var platformPrefixes = []string{
 
 type sample struct {
 	at  time.Time
-	rss uint64
+	mem uint64
 	cpu float64
 }
 
@@ -195,7 +195,7 @@ func (s *Scorer) Observe(procs []proc.Proc, now time.Time) {
 		if c, ok := s.cur[p.PID]; ok {
 			s.prev[p.PID] = c
 		}
-		s.cur[p.PID] = sample{rss: p.RSS, cpu: p.CPUTotal, at: now}
+		s.cur[p.PID] = sample{mem: p.Footprint, cpu: p.CPUTotal, at: now}
 	}
 	for pid := range s.cur {
 		if _, ok := seen[pid]; !ok {
@@ -214,7 +214,7 @@ func (s *Scorer) Score(p proc.Proc, now time.Time) (float64, []string) {
 		return -1, []string{"tier=never"}
 	}
 
-	score := float64(p.RSS) / bytesPerGiB
+	score := float64(p.Footprint) / bytesPerGiB
 	reasons := make([]string, 0, 4)
 
 	switch tier {
@@ -272,7 +272,7 @@ func (s *Scorer) growthFactor(p proc.Proc, now time.Time) (float64, string) {
 		return multNoPrev, "no_prev"
 	}
 
-	delta, grew := rssDelta(p.RSS, prev.rss)
+	delta, grew := memDelta(p.Footprint, prev.mem)
 	mult, reason := growthMult(delta, grew), growthReason(delta, grew)
 
 	if recentCPU, ok := s.RecentCPU(p, now); ok {
@@ -290,8 +290,8 @@ func (s *Scorer) growthFactor(p proc.Proc, now time.Time) (float64, string) {
 	return mult, reason
 }
 
-// rssDelta returns the absolute RSS change and whether it grew.
-func rssDelta(cur, prev uint64) (uint64, bool) {
+// memDelta returns the absolute footprint change and whether it grew.
+func memDelta(cur, prev uint64) (uint64, bool) {
 	if cur >= prev {
 		return cur - prev, true
 	}
