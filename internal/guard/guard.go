@@ -235,7 +235,7 @@ func (g *Guard) Tick() time.Duration {
 	g.journalSnapshot(st, procs, now, swapDelta)
 	g.maybeResume(st, procs, now, pressured)
 
-	g.escalate(now, procs, low, growing && pressured)
+	g.escalate(now, procs, low, growing && g.inSpikeWindow(now))
 	if low || spikeNow {
 		g.maybePause(st, procs, now, spikeNow)
 	} else if !g.maybePauseHog(st, procs, now) {

@@ -366,6 +366,29 @@ func TestLoad_ResumesWhenLoadClears(t *testing.T) {
 	}
 }
 
+func TestLoad_SwapGrowthAloneNeverEscalates(t *testing.T) {
+	t.Parallel()
+	h := newHarnessCfg(t, loadProcs(), 70, func(c *guard.Config) {
+		c.LoadPerCore = 1.5
+		c.LoadFor = time.Minute
+		c.NumCores = 10
+		c.SwapGrowthBytes = 128 << 20
+		c.SpikeHold = 2 * time.Minute
+	})
+	h.sys.load1 = 30
+	for range 8 {
+		h.sys.swapUsed += 256 << 20
+		feedCPU(h, map[int32]float64{400: 60})
+		h.guard.Tick()
+	}
+	if !hasCall(h.sys.calls, syscall.SIGSTOP, 400) {
+		t.Fatalf("load storm paused no victim: %+v", h.sys.calls)
+	}
+	if hasCall(h.sys.calls, syscall.SIGTERM, 400) {
+		t.Errorf("load victim escalated on swap growth without a spike: %+v", h.sys.calls)
+	}
+}
+
 func TestLoad_PausesStormSpawnPoint(t *testing.T) {
 	t.Parallel()
 	now := time.Now()
