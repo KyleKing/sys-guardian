@@ -601,6 +601,9 @@ func TestEscalatesToTermThenKill(t *testing.T) {
 	if !hasCall(h.sys.calls, syscall.SIGTERM, 100) {
 		t.Fatalf("no SIGTERM after grace: %+v", h.sys.calls)
 	}
+	if !hasCall(h.sys.calls, syscall.SIGCONT, 100) {
+		t.Fatalf("termed tree left stopped, so its handler cannot run: %+v", h.sys.calls)
+	}
 	*h.now = h.now.Add(20 * time.Second) // past KillAfter
 	h.guard.Tick()
 	if !hasCall(h.sys.calls, syscall.SIGKILL, 100) {

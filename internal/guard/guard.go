@@ -401,6 +401,8 @@ func (g *Guard) escalate(now time.Time, procs []proc.Proc, low, growing bool) {
 		if h.termAt.IsZero() {
 			h.termAt = now
 			g.signalTree(h, syscall.SIGTERM, "term")
+			// A stopped process cannot run its TERM handler.
+			g.signalTree(h, syscall.SIGCONT, "cont")
 			g.journal.Log(journal.Event{
 				Time: now, Kind: journal.KindAction, Action: "term",
 				PID: pid, Name: h.name, Footprint: h.footprint, Msg: h.detail(reason, now),

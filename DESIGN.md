@@ -22,7 +22,7 @@
   in `last_resort`. Only the previous snapshot per PID is kept.
 - `internal/guard` — the state machine. One victim per tick:
   SIGSTOP the tree (parent first, so it can't re-fork) → TERM deepest-first
-  after `term_after` if pressure persists → SIGKILL after `kill_after`.
+  after `term_after` if pressure persists, followed by SIGCONT so handlers run → SIGKILL after `kill_after`.
   Resume (SIGCONT) after `resume_ticks` consecutive reads ≥ `resume_level`
   with no pressure, and never before `min_pause` has elapsed — a faster
   recovery reads as flapping, not relief.
