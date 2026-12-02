@@ -38,6 +38,10 @@ func TestTierOf(t *testing.T) {
 		{name: "launchd", proc: mkProc(5, "launchd", "/sbin/launchd"), want: score.TierNever},
 		{name: "windowserver", proc: mkProc(6, "WindowServer", "/x/WindowServer -daemon"), want: score.TierNever},
 		{name: "self", proc: mkProc(7, "sys-guardian", "sys-guardian daemon"), want: score.TierNever},
+		{name: "arc inside search", proc: mkProc(15, "searched", "searched --index"), want: score.TierNeutral},
+		{name: "tsc inside a word", proc: mkProc(16, "itsctl", "itsctl run"), want: score.TierNeutral},
+		{name: "digit suffix", proc: mkProc(17, "iTerm2", "iTerm2"), want: score.TierLastResort},
+		{name: "later whole word", proc: mkProc(18, "node", "node unicode/code"), want: score.TierLastResort},
 		{name: "mystery", proc: mkProc(8, "mystery", "mystery --flag"), want: score.TierNeutral},
 		{
 			proc: mkProc(9, "mediaanalysisd", "/usr/libexec/mediaanalysisd"),

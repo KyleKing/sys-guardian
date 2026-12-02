@@ -14,8 +14,8 @@
   process; gopsutil supplies the non-darwin fallback
 - `internal/score` — victim ranking: footprint_GiB × tier × age × growth × cpu, with a
   human-readable reason per factor for the journal. Tiers: `never` >
-  `disposable` > `last_resort` > `neutral`, matched as substrings over name +
-  cmdline; Apple platform binaries (argv[0] under `/System`, `/usr/libexec`,
+  `disposable` > `last_resort` > `neutral`, matched as whole words (no adjacent
+  letters) over name + cmdline; Apple platform binaries (argv[0] under `/System`, `/usr/libexec`,
   `/usr/sbin`, `/sbin`), app-bundle executables (argv containing `.app/` — a
   paused app dies to its parent's watchdog or hangs the GUI), and processes
   older than `stable_age` (established state a respawn can't restore) all land

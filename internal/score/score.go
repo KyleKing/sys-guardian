@@ -55,8 +55,8 @@ const (
 	mbShift     = 20
 )
 
-// Built-in substrings matched case-insensitively against name and command
-// line. Disposable processes are safe to stop: they respawn or lose nothing.
+// Built-in patterns matched case-insensitively as whole words against name and
+// command line. Disposable processes are safe to stop: they respawn or lose nothing.
 var (
 	builtinNever = []string{
 		"sys-guardian", "ram-protector", "launchd", "kernel_task", "windowserver", "loginwindow",
@@ -70,7 +70,7 @@ var (
 		"tsc", "tsserver", "eslint", "prettier", "biome", "jest", "vitest",
 		"webpack", "vite", "esbuild", "swc", "rollup", "parcel", "watchman",
 		"nodemon", "tsx", "ts-node", "turbo", "rust-analyzer", "gopls",
-		"pyright", "clangd", "sourcekit-lsp", "typescript-language-server",
+		"pyright", "basedpyright", "prettierd", "clangd", "sourcekit-lsp", "typescript-language-server",
 		"deno", "rustc", "cargo", "clang", "swift-frontend",
 		" helper", "--type=renderer", "--type=gpu",
 	}
@@ -325,10 +325,35 @@ func growthReason(delta uint64, grew bool) string {
 
 func matches(list []string, text string) bool {
 	for _, pat := range list {
-		if strings.Contains(text, pat) {
+		if containsWord(text, pat) {
 			return true
 		}
 	}
 
 	return false
+}
+
+// containsWord reports whether pat occurs in text without a letter running on
+// from either of its lettered ends, so "arc" misses "search" but hits "arc-9".
+func containsWord(text, pat string) bool {
+	if pat == "" {
+		return false
+	}
+	for from := 0; ; {
+		i := strings.Index(text[from:], pat)
+		if i < 0 {
+			return false
+		}
+		start, end := from+i, from+i+len(pat)
+		runsOnLeft := start > 0 && isLetter(text[start-1]) && isLetter(pat[0])
+		runsOnRight := end < len(text) && isLetter(text[end]) && isLetter(pat[len(pat)-1])
+		if !runsOnLeft && !runsOnRight {
+			return true
+		}
+		from = start + 1
+	}
+}
+
+func isLetter(b byte) bool {
+	return b >= 'a' && b <= 'z'
 }
