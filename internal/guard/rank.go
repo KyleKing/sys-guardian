@@ -20,9 +20,8 @@ type tree struct {
 	whole   bool
 }
 
-// Rank orders memory victims, best first. A disposable or neutral process whose
-// descendants are all eligible and of those tiers counts as one victim with the tree's summed score and footprint, so
-// many small workers can cross floor together; otherwise it counts alone.
+// Rank orders memory victims, best first. A tree of eligible disposable or neutral
+// processes ranks as one, so small workers can cross floor together.
 func Rank(sc *score.Scorer, procs []proc.Proc, eligible func(proc.Proc) bool,
 	floor uint64, now time.Time,
 ) []journal.Candidate {
