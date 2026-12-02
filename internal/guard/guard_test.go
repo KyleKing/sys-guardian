@@ -674,6 +674,30 @@ func TestEPERM_VictimDroppedAndNextPicked(t *testing.T) {
 	}
 }
 
+func TestWarn_SmallWorkersPausedAsOneTree(t *testing.T) {
+	t.Parallel()
+	now := time.Now()
+	worker := func(pid, ppid int32, name string, size uint64) proc.Proc {
+		return proc.Proc{PID: pid, PPID: ppid, Name: name, Cmdline: name, Footprint: size, Created: now}
+	}
+	h := newHarnessCfg(t, []proc.Proc{
+		// A last-resort descendant keeps the shell from counting as one tree.
+		worker(90, 1, "zsh", 1<<20),
+		worker(91, 90, "wezterm-gui", 3*gib),
+		worker(100, 90, "pytest", 1<<20),
+		worker(101, 100, "python", 300<<20),
+		worker(102, 100, "python", 300<<20),
+		worker(103, 100, "python", 300<<20),
+	}, 15, func(c *guard.Config) { c.MemFloorBytes = 512 << 20 })
+	h.guard.Tick()
+	if !hasCall(h.sys.calls, syscall.SIGSTOP, 100) || !hasCall(h.sys.calls, syscall.SIGSTOP, 103) {
+		t.Errorf("worker tree not paused from its parent: %+v", h.sys.calls)
+	}
+	if hasCall(h.sys.calls, syscall.SIGSTOP, 90) || hasCall(h.sys.calls, syscall.SIGSTOP, 91) {
+		t.Errorf("paused past the protected boundary: %+v", h.sys.calls)
+	}
+}
+
 func TestLastResort_OnlyAtCritical(t *testing.T) {
 	t.Parallel()
 	procs := []proc.Proc{

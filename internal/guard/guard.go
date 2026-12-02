@@ -475,7 +475,7 @@ func (g *Guard) maybePause(st mem.Status, procs []proc.Proc, now time.Time, spik
 		ev.Action = verb
 		ev.PID = victim.p.PID
 		ev.Name = victim.p.Name
-		ev.Footprint = victim.p.Footprint
+		ev.Footprint = victim.mem
 	}
 	g.journal.Log(ev)
 
@@ -484,7 +484,7 @@ func (g *Guard) maybePause(st mem.Status, procs []proc.Proc, now time.Time, spik
 	}
 	sub := fmt.Sprintf("paused %s — memory pressure", victim.p.Name)
 	body := fmt.Sprintf("using %s · %d%% free\nresumes when clear",
-		gib(victim.p.Footprint), st.Level)
+		gib(victim.mem), st.Level)
 	g.pauseTree(victim, procs, now, false, sub, body)
 }
 
@@ -578,7 +578,7 @@ func (g *Guard) pauseTree(victim *scored, procs []proc.Proc, now time.Time,
 	hog bool, sub, body string,
 ) {
 	h := &held{
-		name: victim.p.Name, footprint: victim.p.Footprint, created: victim.p.Created,
+		name: victim.p.Name, footprint: victim.mem, created: victim.p.Created,
 		parent: parentName(victim.p.PPID, procs), cmdline: victim.p.Cmdline,
 		stoppedAt: now, tree: treeOf(victim.p.PID, procs), hog: hog,
 	}
@@ -597,6 +597,7 @@ func (g *Guard) pauseTree(victim *scored, procs []proc.Proc, now time.Time,
 type scored struct {
 	reasons []string
 	p       proc.Proc
+	mem     uint64
 	score   float64
 }
 
@@ -665,33 +666,36 @@ func topCandidates(cands []scored) []journal.Candidate {
 	return top
 }
 
-// pickVictim scores eligible processes and returns the best plus the top-N
-// leaderboard for the journal.
+// pickVictim returns the best memory victim plus the top-N leaderboard for the
+// journal.
 func (g *Guard) pickVictim(st mem.Status, procs []proc.Proc) (*scored, []journal.Candidate) {
 	heldSet := g.heldPIDs()
-	cands := make([]scored, 0, len(procs))
-	now := g.now()
+	eligible := func(p proc.Proc) bool {
+		return g.baseEligible(heldSet, p) &&
+			(st.Level < g.cfg.CriticalLevel || g.scorer.TierOf(p) != score.TierLastResort)
+	}
+	ranked := Rank(g.scorer, procs, eligible, g.cfg.MemFloorBytes, g.now())
+	if len(ranked) == 0 {
+		return nil, ranked
+	}
+	byPID := make(map[int32]proc.Proc, len(procs))
 	for _, p := range procs {
-		if !g.baseEligible(heldSet, p) || p.Footprint < g.cfg.MemFloorBytes {
-			continue
-		}
-		s, reasons := g.scorer.Score(p, now)
-		tier := g.scorer.TierOf(p)
-		if s < 0 || (tier == score.TierLastResort && st.Level >= g.cfg.CriticalLevel) {
-			continue
-		}
-		cands = append(cands, scored{p: p, score: s, reasons: reasons})
+		byPID[p.PID] = p
 	}
-	slices.SortFunc(cands, func(a, b scored) int {
-		return cmp.Compare(b.score, a.score)
-	})
-
-	top := topCandidates(cands)
-	if len(cands) == 0 {
-		return nil, top
+	cands := make(map[int32]journal.Candidate, len(ranked))
+	weights := make(map[int32]float64, len(ranked))
+	for _, c := range ranked {
+		cands[c.PID] = c
+		weights[c.PID] = c.Score
 	}
+	ranks := func(p proc.Proc) bool {
+		_, ok := cands[p.PID]
+		return ok
+	}
+	best := cands[descend(procs, weights, ranks, byPID[ranked[0].PID]).PID]
 
-	return &cands[0], top
+	return &scored{p: byPID[best.PID], mem: best.Footprint, score: best.Score},
+		ranked[:min(len(ranked), topN)]
 }
 
 // pickDisposable scores disposable processes that satisfy eligible; only
@@ -713,7 +717,7 @@ func (g *Guard) pickDisposable(procs []proc.Proc, now time.Time,
 		if s < 0 {
 			continue
 		}
-		cands = append(cands, scored{p: p, score: s, reasons: reasons})
+		cands = append(cands, scored{p: p, mem: p.Footprint, score: s, reasons: reasons})
 	}
 	slices.SortFunc(cands, func(a, b scored) int {
 		return cmp.Compare(b.score, a.score)
@@ -754,7 +758,8 @@ func (g *Guard) pickByCPU(procs []proc.Proc, now time.Time) (*scored, []journal.
 	if len(cands) == 0 {
 		return nil, top
 	}
-	victim := descendStorm(procs, stormCPU, eligible, cands[0].p)
+	spawn := descend(procs, stormCPU, eligible, cands[0].p)
+	victim := stormScored(spawn, stormCPU[spawn.PID])
 
 	return &victim, top
 }
@@ -802,20 +807,20 @@ func (g *Guard) stormCPUs(procs []proc.Proc, byPID map[int32]proc.Proc,
 	return stormCPU
 }
 
-// descendStorm walks down from start while one eligible child still owns
-// descendShare of the tree's burn, landing on the storm's spawn point.
-func descendStorm(procs []proc.Proc, stormCPU map[int32]float64,
+// descend walks down from start while one eligible child still owns
+// descendShare of the tree's weight, so the victim is the narrowest such tree.
+func descend(procs []proc.Proc, weights map[int32]float64,
 	eligible func(proc.Proc) bool, start proc.Proc,
-) scored {
+) proc.Proc {
 	victim := start
 	for range procs {
 		next := -1
 		for i, p := range procs {
 			if p.PPID != victim.PID || !eligible(p) ||
-				stormCPU[p.PID] < descendShare*stormCPU[victim.PID] {
+				weights[p.PID] < descendShare*weights[victim.PID] {
 				continue
 			}
-			if next < 0 || stormCPU[p.PID] > stormCPU[procs[next].PID] {
+			if next < 0 || weights[p.PID] > weights[procs[next].PID] {
 				next = i
 			}
 		}
@@ -825,12 +830,12 @@ func descendStorm(procs []proc.Proc, stormCPU map[int32]float64,
 		victim = procs[next]
 	}
 
-	return stormScored(victim, stormCPU[victim.PID])
+	return victim
 }
 
 func stormScored(p proc.Proc, cpu float64) scored {
 	return scored{
-		p: p, score: cpu,
+		p: p, mem: p.Footprint, score: cpu,
 		reasons: []string{fmt.Sprintf("tree_cpu=%d%%", int(cpu))},
 	}
 }

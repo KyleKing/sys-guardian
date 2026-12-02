@@ -49,6 +49,11 @@
   inside a spike window); between warn and resume the victim stays paused
   indefinitely. A killed victim's name + cmdline enters a cooldown keyed by
   identity, not PID, so a supervisor respawn is not churn-killed.
+- **Memory victims are trees.** A disposable or neutral process whose
+  descendants are all eligible and of those tiers ranks by the tree's summed score and footprint, so `mem_floor_mb` catches a
+  pool of small workers. The pick descends to the narrowest tree still holding
+  half that score. A last-resort or protected process ranks alone and stops
+  its ancestors from aggregating.
 - **Kill the tree, not the pid.** Children reparent to launchd and survive a
   lone-parent kill; the guard SIGSTOPs the whole tree first, then signals
   deepest-first.

@@ -3,16 +3,14 @@
 package report
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"os"
-	"slices"
-	"strings"
 	"time"
 
 	"github.com/kyleking/sys-guardian/internal/config"
+	"github.com/kyleking/sys-guardian/internal/guard"
 	"github.com/kyleking/sys-guardian/internal/journal"
 	"github.com/kyleking/sys-guardian/internal/mem"
 	"github.com/kyleking/sys-guardian/internal/proc"
@@ -24,12 +22,6 @@ const (
 	showTop     = 10
 	bytesPerGiB = 1 << 30
 )
-
-type ranked struct {
-	r []string
-	p proc.Proc
-	s float64
-}
 
 // Check prints memory level and the current victim ranking.
 func Check(cfg config.Config) error {
@@ -45,26 +37,16 @@ func Check(cfg config.Config) error {
 		score.WithStableAge(cfg.StableAge.Duration))
 	now := time.Now()
 
-	rows := make([]ranked, 0, showTop)
-	for _, p := range procs {
-		s, reasons := sc.Score(p, now)
-		if s <= 0 || p.Footprint < cfg.MemFloorBytes() {
-			continue
-		}
-		rows = append(rows, ranked{p: p, s: s, r: reasons})
-	}
-	slices.SortFunc(rows, func(a, b ranked) int { return cmp.Compare(b.s, a.s) })
+	sc.Observe(procs, now)
+	rows := guard.Rank(sc, procs, func(proc.Proc) bool { return true }, cfg.MemFloorBytes(), now)
 
 	fmt.Printf("memory available: %d%%   swap: %.1f/%.1f GB   warn<%d crit<%d hog>%dGB\n",
 		st.Level, float64(st.SwapUsed)/bytesPerGiB, float64(st.SwapTotal)/bytesPerGiB,
 		cfg.WarnLevel, cfg.CriticalLevel, cfg.HogBytes()/bytesPerGiB)
 	fmt.Println("top victims by score:")
-	for i, rw := range rows {
-		if i >= showTop {
-			break
-		}
+	for _, c := range rows[:min(len(rows), showTop)] {
 		fmt.Printf("  %6.2f  %-24s pid=%-6d mem=%.1fGB  %s\n",
-			rw.s, rw.p.Name, rw.p.PID, float64(rw.p.Footprint)/bytesPerGiB, strings.Join(rw.r, " "))
+			c.Score, c.Name, c.PID, float64(c.Footprint)/bytesPerGiB, c.Reason)
 	}
 
 	return nil
