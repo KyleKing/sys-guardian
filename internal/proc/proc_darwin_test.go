@@ -4,7 +4,9 @@ package proc_test
 
 import (
 	"os"
+	"os/exec"
 	"runtime"
+	"syscall"
 	"testing"
 
 	"github.com/kyleking/sys-guardian/internal/proc"
@@ -32,4 +34,38 @@ func TestList_FindsSelf(t *testing.T) {
 		return
 	}
 	t.Errorf("self pid %d not listed among %d procs on %s", self, len(procs), runtime.GOOS)
+}
+
+func TestList_ReportsStopped(t *testing.T) {
+	t.Parallel()
+	cmd := exec.CommandContext(t.Context(), "sleep", "60")
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { // the canceled test context has already killed it
+		if err := cmd.Wait(); err == nil {
+			t.Error("stopped child exited cleanly")
+		}
+	})
+	if err := cmd.Process.Signal(syscall.SIGSTOP); err != nil {
+		t.Fatal(err)
+	}
+	var ws syscall.WaitStatus
+	if _, err := syscall.Wait4(cmd.Process.Pid, &ws, syscall.WUNTRACED, nil); err != nil {
+		t.Fatal(err)
+	}
+	procs, err := proc.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range procs {
+		if int(p.PID) == cmd.Process.Pid {
+			if !p.Stopped {
+				t.Errorf("stopped child not reported stopped: %+v", p)
+			}
+
+			return
+		}
+	}
+	t.Error("stopped child not listed")
 }

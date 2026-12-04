@@ -25,7 +25,9 @@
   in `last_resort`. Only the previous snapshot per PID is kept.
 - `internal/guard` — the state machine. One victim per tick:
   SIGSTOP the tree (parent first, so it can't re-fork) → TERM deepest-first
-  after `term_after` if pressure persists, followed by SIGCONT so handlers run → SIGKILL after `kill_after`.
+  after `term_after` once the level has stayed below warn for 30s unbroken (or
+  swap is still growing), followed by SIGCONT so handlers run → SIGKILL after
+  `kill_after`.
   Resume (SIGCONT) after `resume_ticks` consecutive reads ≥ `resume_level`
   with no pressure, and never before `min_pause` has elapsed — a faster
   recovery reads as flapping, not relief.
@@ -33,8 +35,8 @@
   PID + start time); `Run` resumes everything it paused on exit.
 - `internal/journal` — append-only JSONL at `~/Library/Logs/sys-guardian/
   events.jsonl`: `snapshot` every tick (level, swap, load averages, top-5 by
-  footprint and by recent CPU), `decision` (top-5 scored candidates + chosen
-  action), `action`, `resume`. This doubles as the tuning dataset for
+  footprint and by recent CPU, plus each held tree's process state and CPU),
+  `decision` (top-5 scored candidates + chosen action), `action`, `resume`. This doubles as the tuning dataset for
   observe mode.
 - `internal/notify` — transient banners for pause/resume, sticky `display
   alert` dialogs for TERM/KILL, one open at a time
@@ -48,8 +50,8 @@
 - **Pause first, kill as fallback.** SIGSTOP is reversible and stops growth +
   CPU burn immediately, but frees almost nothing (~0.03 GiB reclaimable vs
   ~0.6 GiB for kill) — so it is the first rung, never the last. Escalation
-  runs only while pressure persists (below `warn_level`, or swap still growing
-  inside a spike window); between warn and resume the victim stays paused
+  runs only while pressure persists (below `warn_level` for 30s unbroken, or
+  swap still growing inside a spike window); between warn and resume the victim stays paused
   indefinitely. A killed victim's name + cmdline enters a cooldown keyed by
   identity, not PID, so a supervisor respawn is not churn-killed.
 - **Memory victims are trees.** A disposable or neutral process whose

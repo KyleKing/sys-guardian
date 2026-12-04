@@ -21,6 +21,7 @@ const (
 	rusageInfoV0  = 0 // RUSAGE_INFO_V0
 	nsecPerSec    = 1e9
 	maxCommLen    = 15 // p_comm truncates past this; extend from argv[0]
+	statStopped   = 4  // SSTOP in sys/proc.h
 )
 
 // rusageInfo mirrors XNU's struct rusage_info_v0.
@@ -132,6 +133,7 @@ func read(k *unix.KinfoProc) (Proc, bool) {
 		Cmdline:   cmdline,
 		Footprint: ru.PhysFootprint,
 		CPUTotal:  float64(ru.UserTime+ru.SystemTime) * timescale,
+		Stopped:   k.Proc.P_stat == statStopped,
 		Created: time.Unix(k.Proc.P_starttime.Sec,
 			int64(k.Proc.P_starttime.Usec)*int64(time.Microsecond)),
 	}, true

@@ -4,6 +4,7 @@ package proc
 
 import (
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/shirou/gopsutil/v4/process"
@@ -62,6 +63,11 @@ func read(p *process.Process) (Proc, error) {
 		args = []string{name}
 	}
 
+	status, err := p.Status()
+	if err != nil {
+		return Proc{}, fmt.Errorf("status for %d: %w", p.Pid, err)
+	}
+
 	return Proc{
 		PID:       p.Pid,
 		PPID:      ppid,
@@ -70,6 +76,7 @@ func read(p *process.Process) (Proc, error) {
 		Cmdline:   cmdline,
 		Footprint: minfo.RSS,
 		CPUTotal:  times.User + times.System,
+		Stopped:   slices.Contains(status, process.Stop),
 		Created:   time.Unix(created/msecPerSec, 0),
 	}, nil
 }

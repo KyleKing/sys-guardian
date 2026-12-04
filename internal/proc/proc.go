@@ -14,4 +14,5 @@ type Proc struct {
 	CPUTotal  float64
 	PID       int32
 	PPID      int32
+	Stopped   bool
 }

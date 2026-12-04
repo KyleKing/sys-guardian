@@ -553,7 +553,17 @@ func TestHog_FrozenWhileHealthy_EscalatesUnderPressure(t *testing.T) {
 	if hasCall(h.sys.calls, syscall.SIGTERM, 200) {
 		t.Fatalf("hog escalated while the system was healthy: %+v", h.sys.calls)
 	}
-	h.sys.level = 15 // real pressure arrives: the frozen hog dies first
+	h.sys.level = 15
+	h.guard.Tick()
+	h.sys.level = 25 // a brief dip resets the low timer
+	h.guard.Tick()
+	*h.now = h.now.Add(time.Minute)
+	h.sys.level = 15
+	h.guard.Tick()
+	if hasCall(h.sys.calls, syscall.SIGTERM, 200) {
+		t.Fatalf("hog termed on a momentary low read: %+v", h.sys.calls)
+	}
+	*h.now = h.now.Add(30 * time.Second) // sustained pressure: the frozen hog dies first
 	h.guard.Tick()
 	if !hasCall(h.sys.calls, syscall.SIGTERM, 200) {
 		t.Fatalf("hog not termed under pressure: %+v", h.sys.calls)

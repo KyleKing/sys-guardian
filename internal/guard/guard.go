@@ -32,6 +32,8 @@ const (
 	filePerm       = 0o600
 	gibShift       = 30
 	killedCooldown = 5 * time.Minute
+	// Escalation needs the level below warn this long, unbroken.
+	lowHold = 30 * time.Second
 )
 
 // Sys is the boundary the guard acts through; tests substitute a fake.
@@ -135,6 +137,7 @@ type Guard struct {
 	burnSince  map[int32]time.Time
 	now        func() time.Time
 	lastSpike  time.Time
+	lowSince   time.Time
 	loadSince  time.Time
 	cfg        Config
 	healthy    int
@@ -231,11 +234,12 @@ func (g *Guard) Tick() time.Duration {
 	g.prevSwap = st.SwapUsed
 	spikeNow, growing := g.swapSignals(swapDelta, now)
 	low := st.Level < g.cfg.WarnLevel
+	sustained := g.trackLow(low, now)
 	pressured := low || g.inSpikeWindow(now) || g.loadActive
 	g.journalSnapshot(st, procs, now, swapDelta)
 	g.maybeResume(st, procs, now, pressured)
 
-	g.escalate(now, procs, low, growing && g.inSpikeWindow(now))
+	g.escalate(now, procs, sustained, growing && g.inSpikeWindow(now))
 	if low || spikeNow {
 		g.maybePause(st, procs, now, spikeNow)
 	} else if !g.maybePauseHog(st, procs, now) {
@@ -256,6 +260,19 @@ func (g *Guard) intervalFor(st mem.Status, pressured bool) time.Duration {
 	default:
 		return g.cfg.PollHealthy
 	}
+}
+
+// trackLow reports whether the level has been below warn for lowHold.
+func (g *Guard) trackLow(low bool, now time.Time) bool {
+	if !low {
+		g.lowSince = time.Time{}
+		return false
+	}
+	if g.lowSince.IsZero() {
+		g.lowSince = now
+	}
+
+	return now.Sub(g.lowSince) >= lowHold
 }
 
 // swapSignals classifies this tick's swap delta. A spike opens (or renews)
@@ -379,7 +396,8 @@ func (g *Guard) trackBurn(procs []proc.Proc, now time.Time) {
 }
 
 // escalate advances held victims along pause -> TERM -> KILL while pressure
-// persists: a low memory level, or swap still growing inside a spike window.
+// persists: a sustained low memory level, or swap still growing inside a spike
+// window.
 // Between warn and resume they stay paused, untouched — a frozen process
 // frees almost nothing, so nothing dies while pressure is clean.
 func (g *Guard) escalate(now time.Time, procs []proc.Proc, low, growing bool) {
@@ -950,9 +968,49 @@ func (g *Guard) journalSnapshot(st mem.Status, procs []proc.Proc, now time.Time,
 	g.journal.Log(journal.Event{
 		Time: now, Kind: journal.KindSnapshot, Level: st.Level,
 		Load1: st.Load1, Load5: st.Load5, Load15: st.Load15,
-		Top: top, TopCPU: g.topCPU(procs, now),
+		Top: top, TopCPU: g.topCPU(procs, now), Held: g.heldStates(procs, now),
 		SwapDelta: swapDelta, Msg: "swap=" + gib(st.SwapUsed),
 	})
+}
+
+// heldStates reports each victim's tree as observed, so a process that keeps
+// running after SIGSTOP shows up in the journal.
+func (g *Guard) heldStates(procs []proc.Proc, now time.Time) []journal.Candidate {
+	byPID := make(map[int32]proc.Proc, len(procs))
+	for _, p := range procs {
+		byPID[p.PID] = p
+	}
+	out := make([]journal.Candidate, 0, len(g.held))
+	for pid, h := range g.held {
+		c := journal.Candidate{PID: pid, Name: h.name}
+		state, alive, running := "gone", 0, 0
+		for _, tpid := range h.tree {
+			p, ok := byPID[tpid]
+			if !ok {
+				continue
+			}
+			alive++
+			if !p.Stopped {
+				running++
+			}
+			if tpid == pid {
+				state = "running"
+				if p.Stopped {
+					state = "stopped"
+				}
+			}
+			c.Footprint += p.Footprint
+			cpu, _ := g.scorer.RecentCPU(p, now)
+			c.CPU += cpu
+		}
+		c.Reason = fmt.Sprintf("state=%s running=%d/%d", state, running, alive)
+		out = append(out, c)
+	}
+	slices.SortFunc(out, func(a, b journal.Candidate) int {
+		return cmp.Compare(a.PID, b.PID)
+	})
+
+	return out
 }
 
 // topCPU ranks processes by CPU burn since the previous snapshot; the first

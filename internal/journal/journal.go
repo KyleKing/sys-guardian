@@ -39,7 +39,9 @@ type Event struct {
 	Msg    string      `json:"msg,omitempty"`
 	Top    []Candidate `json:"top,omitempty"`
 	// TopCPU is the top processes by recent CPU since the previous snapshot.
-	TopCPU    []Candidate `json:"top_cpu,omitempty"`
+	TopCPU []Candidate `json:"top_cpu,omitempty"`
+	// Held is each paused victim's tree as observed at this snapshot.
+	Held      []Candidate `json:"held,omitempty"`
 	Level     int         `json:"level,omitempty"`
 	Load1     float64     `json:"load1,omitempty"`
 	Load5     float64     `json:"load5,omitempty"`
