@@ -1,3 +1,9 @@
+## v1.5.6 (2026-12-04)
+
+### Fix
+
+- **guard**: require sustained low memory before terminating held processes
+
 ## v1.5.5 (2026-12-02)
 
 ### Fix
