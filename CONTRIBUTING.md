@@ -17,11 +17,11 @@ Project-specific tasks go in additional `.config/mise/conf.d/*.toml` files.
 
 mise loads `conf.d/*.toml` files in alphabetical order, and a task defined in more
 than one file resolves to whichever file loaded last. Name your project file so it
-sorts after `template.toml` (`user.toml` works; `project.toml` does not, since <!-- slop-strata:ignore x/stale-prose the template names its own example files and platforms -->
+sorts after `template.toml` (`user.toml` works; `project.toml` does not, since
 `p` < `t`) or a same-named task override will silently do nothing.
 
 mise runs an inline `run` script with `sh -o errexit -c`. `sh` is bash in POSIX mode on
-macOS and dash on Ubuntu, so `set -o pipefail`, `(( ))`, and `[[ ]]` pass on a Mac and <!-- slop-strata:ignore x/stale-prose the template names its own example files and platforms -->
+macOS and dash on Ubuntu, so `set -o pipefail`, `(( ))`, and `[[ ]]` pass on a Mac and
 fail in CI with "Illegal option -o pipefail". A task that uses them sets
 `shell = "bash -c"`.
 

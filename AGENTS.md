@@ -84,14 +84,14 @@ so anything under it can change freely.
 
 One package, one purpose. Short lowercase names, no underscores (`httputil`, not
 `http_util`), and no grab-bags (`util`, `common`, `misc`). Name a file after the
-primary type it holds (`user.go`, `user_test.go`). <!-- slop-strata:ignore x/stale-prose the template names its own example identifiers -->
+primary type it holds (`user.go`, `user_test.go`).
 
 ## Go conventions
 
 - Define interfaces where they are consumed, not where implemented; keep them to 1-3
   methods and add one only once a consumer needs it
 - Take `context.Context` as the first argument for cancellable or I/O-bound work
-- MixedCaps naming with uppercase acronyms (`ServeHTTP`, `userID`, `GetHTTPClient`) <!-- slop-strata:ignore x/stale-prose the template names its own example identifiers -->
+- MixedCaps naming with uppercase acronyms (`ServeHTTP`, `userID`, `GetHTTPClient`)
 - Functional options for constructors with optional configuration (`WithTimeout(d)`)
 - Return errors instead of panicking outside truly unrecoverable states, and wrap with
   context: `fmt.Errorf("loading config: %w", err)`
@@ -273,7 +273,7 @@ A file that clobbers the same way twice means the template renders the wrong thi
 and the fix belongs upstream.
 
 This file is template-owned and `copier update` keeps it current. Put project-specific
-guidance in `AGENTS.local.md` (loaded below when present) or in a nested `AGENTS.md` <!-- slop-strata:ignore x/stale-prose the template names its own example identifiers -->
+guidance in `AGENTS.local.md` (loaded below when present) or in a nested `AGENTS.md`
 scoped to its directory.
 
 @AGENTS.local.md
