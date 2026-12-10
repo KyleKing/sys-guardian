@@ -72,6 +72,10 @@ func (sys) Signal(pid int32, sig syscall.Signal) error {
 	return nil
 }
 
+func (sys) Terminal(pid int32) (func(string) error, bool) {
+	return proc.Terminal(pid)
+}
+
 func main() {
 	if err := run(os.Args[1:]); err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)

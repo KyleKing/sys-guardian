@@ -16,6 +16,10 @@ doesn't. Victim ranking prefers restart-safe processes (tsc, language servers,
 Electron helpers) over interactive ones (terminals, editors, browsers) — but at
 critical pressure nothing is off-limits.
 
+A paused terminal program can't say anything for itself, so when the victim leads
+the foreground job, sys-guardian turns its keyboard and mouse modes off and writes
+the `fg` hint into that pane, once on pause and again when memory clears.
+
 ## Installation
 
 ### GH CLI Extension

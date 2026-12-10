@@ -26,6 +26,7 @@ type call struct {
 
 type fakeSys struct {
 	deny     map[int32]bool
+	panes    map[int32]*[]string
 	procs    []proc.Proc
 	calls    []call
 	level    int
@@ -52,6 +53,19 @@ func (f *fakeSys) Signal(pid int32, sig syscall.Signal) error {
 	}
 
 	return nil
+}
+
+func (f *fakeSys) Terminal(pid int32) (func(string) error, bool) {
+	said, ok := f.panes[pid]
+	if !ok {
+		return nil, false
+	}
+
+	return func(text string) error {
+		*said = append(*said, text)
+
+		return nil
+	}, true
 }
 
 func hasCall(calls []call, sig syscall.Signal, pid int32) bool {
@@ -656,6 +670,8 @@ func TestEscalatesToTermThenKill(t *testing.T) {
 func TestResumesWhenPressureClears(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, tscTree(), 15)
+	said := &[]string{}
+	h.sys.panes = map[int32]*[]string{100: said}
 	h.guard.Tick()
 	h.sys.level = 35
 	h.guard.Tick()
@@ -668,6 +684,9 @@ func TestResumesWhenPressureClears(t *testing.T) {
 	}
 	if len(h.guard.Held()) != 0 {
 		t.Errorf("held set not cleared: %v", h.guard.Held())
+	}
+	if len(*said) != 2 || !strings.Contains((*said)[0], "type fg") || !strings.Contains((*said)[1], "Type fg") {
+		t.Errorf("pane not told how to resume after pause and resume: %q", *said)
 	}
 }
 

@@ -41,7 +41,13 @@ type Sys interface {
 	Memory() (mem.Status, error)
 	Processes() ([]proc.Proc, error)
 	Signal(pid int32, sig syscall.Signal) error
+	// Terminal writes to the pane where pid leads the foreground job.
+	Terminal(pid int32) (func(string) error, bool)
 }
+
+// keysOff drops the keyboard and mouse modes a stopped full-screen program
+// leaves on, which otherwise turn ctrl+c and ctrl+d into escape codes.
+const keysOff = "\x1b[=0;1u\x1b[>4m\x1b[?1000;1002;1003;1004;1006;2004l\x1b[?25h\x1b[0m"
 
 // Config tunes the intervention ladder.
 type Config struct {
@@ -94,6 +100,7 @@ type Config struct {
 }
 
 type held struct {
+	say       func(string) error
 	created   time.Time
 	stoppedAt time.Time
 	termAt    time.Time
@@ -603,11 +610,16 @@ func (g *Guard) pauseTree(victim *scored, procs []proc.Proc, now time.Time,
 		stoppedAt: now, tree: treeOf(victim.p.PID, procs), hog: hog,
 	}
 	g.held[victim.p.PID] = h
+	if g.cfg.Mode == config.ModeProtect {
+		h.say, _ = g.sys.Terminal(victim.p.PID)
+	}
 	g.signalTree(h, syscall.SIGSTOP, "stop")
 	if g.blocked[victim.p.PID] {
 		delete(g.held, victim.p.PID)
 		return
 	}
+	g.tell(h, victim.p.PID, keysOff+"\r\nsys-guardian paused "+h.name+
+		" to free memory. Nothing is lost: type fg to bring it back.\r\n")
 	if len(g.held) == 1 {
 		g.notify("sys-guardian", sub, body)
 	}
@@ -912,6 +924,7 @@ func (g *Guard) resumeAll(keep map[int32]bool) {
 		for _, tpid := range h.tree {
 			g.signal(tpid, syscall.SIGCONT, "cont", h.name)
 		}
+		g.tell(h, pid, "\r\nsys-guardian: memory is free again. Type fg to return to "+h.name+".\r\n")
 		names = append(names, fmt.Sprintf("%s(%d)", h.name, pid))
 		delete(g.held, pid)
 	}
@@ -922,6 +935,18 @@ func (g *Guard) resumeAll(keep map[int32]bool) {
 	g.journal.Log(journal.Event{Time: g.now(), Kind: journal.KindResume, Msg: strings.Join(names, ", ")})
 	g.notify("sys-guardian", fmt.Sprintf("resumed %d", len(names)), strings.Join(names, ", "))
 	g.savePaused()
+}
+
+func (g *Guard) tell(h *held, pid int32, text string) {
+	if h.say == nil {
+		return
+	}
+	if err := h.say(text); err != nil {
+		g.journal.Log(journal.Event{
+			Time: g.now(), Kind: journal.KindAction, Action: "tell",
+			PID: pid, Name: h.name, Msg: err.Error(),
+		})
+	}
 }
 
 // dropDead forgets held entries whose whole tree has exited.
