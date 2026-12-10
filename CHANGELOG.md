@@ -1,3 +1,9 @@
+## v1.6.0 (2026-12-10)
+
+### Feat
+
+- **guard**: tell a paused foreground program's pane how to bring it back
+
 ## v1.5.6 (2026-12-04)
 
 ### Fix
