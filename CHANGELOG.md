@@ -1,3 +1,10 @@
+## v1.6.1 (2026-12-15)
+
+### Fix
+
+- **guard**: resume held processes in batches once load calms
+- **score**: never stop browser GPU helpers
+
 ## v1.6.0 (2026-12-10)
 
 ### Feat
