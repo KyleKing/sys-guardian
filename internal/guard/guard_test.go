@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -492,7 +493,7 @@ func TestLoad_IneligibleParentIsBoundary(t *testing.T) {
 	}
 }
 
-func TestLoad_HoldsCapped(t *testing.T) {
+func TestLoad_HoldsCappedAndResumesInBatches(t *testing.T) {
 	t.Parallel()
 	now := time.Now()
 	procs := make([]proc.Proc, 0, 10)
@@ -523,6 +524,17 @@ func TestLoad_HoldsCapped(t *testing.T) {
 	}
 	if h.notes != 1 {
 		t.Errorf("%d pause notifications, want 1 for the first of a burst", h.notes)
+	}
+	h.sys.load1 = 4
+	var sizes []int
+	for len(h.guard.Held()) > 0 && len(sizes) < 50 {
+		h.guard.Tick()
+		if n := len(h.guard.Held()); len(sizes) == 0 || sizes[len(sizes)-1] != n {
+			sizes = append(sizes, n)
+		}
+	}
+	if want := []int{8, 4, 0}; !slices.Equal(sizes, want) {
+		t.Errorf("held sizes while resuming = %v, want %v", sizes, want)
 	}
 }
 
