@@ -63,6 +63,8 @@ var (
 		"sys-guardian", "ram-protector", "launchd", "kernel_task", "windowserver", "loginwindow",
 		"cfprefsd", "distnoted", "usernoted", "opendirectoryd", "diskarbitrationd",
 		"notifyd", "powerd", "systemstats",
+		// A stopped GPU process freezes every window its browser draws and frees almost nothing.
+		"--type=gpu", "firefox gpu helper", "helper (gpu)",
 		// A stopped VM frees nothing and trips Docker's watchdog — pause is a
 		// kill with extra delay.
 		"com.apple.virtualization",
@@ -73,7 +75,7 @@ var (
 		"nodemon", "tsx", "ts-node", "turbo", "rust-analyzer", "gopls",
 		"pyright", "basedpyright", "prettierd", "clangd", "sourcekit-lsp", "typescript-language-server",
 		"deno", "rustc", "cargo", "clang", "swift-frontend",
-		" helper", "--type=renderer", "--type=gpu",
+		" helper", "--type=renderer",
 	}
 	builtinLastResort = []string{
 		"claude", "codex", "devin", "aider", "gemini", "opencode",

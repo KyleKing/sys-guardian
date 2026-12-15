@@ -74,6 +74,14 @@ func TestTierOf(t *testing.T) {
 			want: score.TierLastResort, name: "app gui",
 		},
 		{
+			proc: mkProc(15, "Firefox GPU Helper", "/Applications/Firefox.app/Contents/MacOS/plugin-container gpu"),
+			want: score.TierNever, name: "firefox gpu helper",
+		},
+		{
+			proc: mkProc(16, "Chrome Helper", "/x/Chrome.app/Contents/MacOS/Chrome Helper --type=gpu"),
+			want: score.TierNever, name: "chromium gpu process",
+		},
+		{
 			proc: mkProc(14, "Acme Helper", "/x/Acme.app/Contents/MacOS/Acme Helper --type=renderer"),
 			want: score.TierLastResort, name: "app helper",
 		},
