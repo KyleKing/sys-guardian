@@ -189,7 +189,7 @@ func New(cfg Config, sys Sys, sc *score.Scorer, jw *journal.Writer,
 // On exit it resumes everything it paused: a frozen process outliving the
 // daemon is a worse outcome than the leak it was stopped for.
 func (g *Guard) Run(ctx context.Context) error {
-	defer g.resumeAll(nil)
+	defer g.resumeAll(nil, 0)
 
 	for {
 		interval := g.Tick()
@@ -317,10 +317,7 @@ func (g *Guard) trackLoad(st mem.Status, now time.Time) {
 	if g.cfg.LoadPerCore <= 0 {
 		return
 	}
-	resume := g.cfg.LoadResumePerCore
-	if resume <= 0 {
-		resume = g.cfg.LoadPerCore * resumeRatio
-	}
+	resume := g.loadResumePerCore()
 	switch perCore := st.Load1 / float64(g.cores()); {
 	case perCore >= g.cfg.LoadPerCore:
 		if g.loadSince.IsZero() {
@@ -337,6 +334,18 @@ func (g *Guard) trackLoad(st mem.Status, now time.Time) {
 	}
 }
 
+func (g *Guard) loadResumePerCore() float64 {
+	if g.cfg.LoadResumePerCore > 0 {
+		return g.cfg.LoadResumePerCore
+	}
+
+	return g.cfg.LoadPerCore * resumeRatio
+}
+
+func (g *Guard) loadCalm(st mem.Status) bool {
+	return g.cfg.LoadPerCore <= 0 || st.Load1/float64(g.cores()) < g.loadResumePerCore()
+}
+
 func (g *Guard) cores() int {
 	if g.cfg.NumCores > 0 {
 		return g.cfg.NumCores
@@ -345,16 +354,20 @@ func (g *Guard) cores() int {
 	return runtime.NumCPU()
 }
 
-// maybeResume counts unpressured healthy reads and releases held victims
-// once enough land in a row.
+// resumeBatch caps the trees released per resume pass: waking every victim at
+// once restarts the storm that froze them.
+const resumeBatch = 4
+
+// maybeResume counts unpressured healthy reads, with load calm, and releases
+// held victims a batch at a time once enough land in a row.
 func (g *Guard) maybeResume(st mem.Status, procs []proc.Proc, now time.Time, pressured bool) {
-	if st.Level >= g.cfg.ResumeLevel && !pressured {
+	if st.Level >= g.cfg.ResumeLevel && !pressured && g.loadCalm(st) {
 		g.healthy++
 	} else {
 		g.healthy = 0
 	}
 	if len(g.held) > 0 && g.healthy >= g.cfg.ResumeTicks {
-		g.resumeAll(g.keepPaused(procs, now))
+		g.resumeAll(g.keepPaused(procs, now), resumeBatch)
 	}
 }
 
@@ -910,9 +923,10 @@ func (g *Guard) signalTree(h *held, sig syscall.Signal, act string) {
 	}
 }
 
-// resumeAll SIGCONTs every held tree except those in keep and clears their
-// state. Run passes nil: nothing stays frozen when the daemon exits.
-func (g *Guard) resumeAll(keep map[int32]bool) {
+// resumeAll SIGCONTs held trees except those in keep, at most limit of them
+// (zero means all), and clears their state. Run passes nil and zero: nothing
+// stays frozen when the daemon exits.
+func (g *Guard) resumeAll(keep map[int32]bool, limit int) {
 	if len(g.held) == 0 {
 		return
 	}
@@ -920,6 +934,9 @@ func (g *Guard) resumeAll(keep map[int32]bool) {
 	for pid, h := range g.held {
 		if keep[pid] {
 			continue
+		}
+		if limit > 0 && len(names) >= limit {
+			break
 		}
 		for _, tpid := range h.tree {
 			g.signal(tpid, syscall.SIGCONT, "cont", h.name)

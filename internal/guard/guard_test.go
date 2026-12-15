@@ -381,6 +381,13 @@ func TestLoad_ResumesWhenLoadClears(t *testing.T) {
 	if !hasCall(h.sys.calls, syscall.SIGSTOP, 400) {
 		t.Fatalf("load storm paused no victim: %+v", h.sys.calls)
 	}
+	h.sys.load1 = 10 // 1.0 per core: inside the hysteresis band
+	h.guard.Tick()
+	h.guard.Tick()
+	h.guard.Tick()
+	if hasCall(h.sys.calls, syscall.SIGCONT, 400) {
+		t.Fatal("victim resumed while load was still above the resume threshold")
+	}
 	h.sys.load1 = 4 // 0.4 per core: under the resume threshold
 	h.guard.Tick()
 	h.guard.Tick()
