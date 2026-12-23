@@ -1,3 +1,9 @@
+## v1.7.0 (2026-12-23)
+
+### Feat
+
+- stop test Postgres servers left behind by an ended pytest run
+
 ## v1.6.1 (2026-12-15)
 
 ### Fix
