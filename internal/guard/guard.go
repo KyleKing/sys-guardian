@@ -142,6 +142,7 @@ type Guard struct {
 	blocked    map[int32]bool
 	killed     map[string]time.Time
 	burnSince  map[int32]time.Time
+	leftovers  map[int32]*leftover
 	now        func() time.Time
 	lastSpike  time.Time
 	lowSince   time.Time
@@ -233,6 +234,7 @@ func (g *Guard) Tick() time.Duration {
 	g.trackBurn(procs, now)
 	g.trackLoad(st, now)
 	g.dropDead(procs)
+	g.reapPostgres(procs, now)
 
 	var swapDelta uint64
 	if g.prevSwap > 0 && st.SwapUsed > g.prevSwap {

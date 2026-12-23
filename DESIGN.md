@@ -59,6 +59,13 @@
   pool of small workers. The pick descends to the narrowest tree still holding
   half that score. A last-resort or protected process ranks alone and stops
   its ancestors from aggregating.
+- **Leftover test Postgres.** `pg_ctl` reparents the server to launchd, so no tree
+  signal reaches it, and whoever ended the run leaves it behind. Each tick looks for
+  an orphaned postmaster in a pytest temp directory with only auxiliary children
+  and no live pytest started before it (the only process that could have started
+  it), and after 10 minutes of that sends SIGINT, never SIGKILL. An older unrelated
+  pytest run delays the stop until it ends. Zero-attach segments left by killed
+  servers are not cleared: enumerating SysV segments takes a new platform binding.
 - **Kill the tree, not the pid.** Children reparent to launchd and survive a
   lone-parent kill; the guard SIGSTOPs the whole tree first, then signals
   deepest-first.

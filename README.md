@@ -20,6 +20,12 @@ A paused terminal program can't say anything for itself, so when the victim lead
 the foreground job, sys-guardian turns its keyboard and mouse modes off and writes
 the `fg` hint into that pane, once on pause and again when memory clears.
 
+It also stops leftover test Postgres servers, which `pg_ctl` detaches from the
+pytest run that started them and which each hold one of macOS's 32 shared memory
+segments. In `protect` mode a server gets SIGINT (fast shutdown) after 10 minutes with
+no parent, no client, and no pytest process at least as old as it. Only data directories under `/var/folders` or `/tmp` that sit in `pytest-of-*/pytest-N/`
+or `hq-pytest-postgres-*/` qualify.
+
 ## Installation
 
 ### GH CLI Extension

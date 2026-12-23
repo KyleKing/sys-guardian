@@ -2,6 +2,7 @@ package score
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/kyleking/sys-guardian/internal/proc"
@@ -74,4 +75,11 @@ func lowerAll(in []string) []string {
 	}
 
 	return out
+}
+
+// RunsPytest reports whether p is a pytest process or a runner wrapping it.
+func RunsPytest(p proc.Proc) bool {
+	return slices.ContainsFunc(programNames(p), func(name string) bool {
+		return strings.Contains(name, "pytest")
+	})
 }
